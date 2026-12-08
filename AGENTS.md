@@ -21,5 +21,5 @@
 - **彻底去品牌化与零联网**：代码、文档、图标、APK 与目录名保持通用中性（「门店效期计时器 / Store Expiry Timer」），严禁出现任何品牌关联词或旧鹿头图标；严禁新增任何联网权限。
 
 ## 当前状态与下一步（核对于 2026-12-09）
-- **现役版本**：`v1.1.1`（`versionCode 14`），已完成源码拆包入库、CI 直编改造与 `README.md` 同步。
+- **现役版本**：`v1.2.0`（`versionCode 15`），已完成响铃弹窗自动切页、停止响铃联动完成任务、青瓷浅色主题重构与 Impeccable 审查优化。
 - **待补充**：在 `docs/` 补齐 3 张实机截图（`preview-expiry.png`、`preview-brew.png`、`preview-closing.png`）并更新 `README.md`「界面预览」一节。

@@ -41,7 +41,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * 门店效期计时器 v1.1.1 悬浮窗核心服务。
+ * 门店效期计时器 v1.2.0 悬浮窗核心服务。
  * - 常驻悬浮球（不缩边、不半透明），可拖动、动态缩放，单击展开/收起面板
  * - 面板收起时 View.GONE + NOT_FOCUSABLE|NOT_TOUCHABLE，WebView 后台继续计时
  * - 支持自动弹窗 & 最后 5 分钟最终通牒强制锁屏弹窗（未确认废弃前禁止收起）
@@ -454,13 +454,13 @@ public class FloatingService extends Service {
         }
         stopAlertAnimation();
         if (MODE_BREW.equals(mode)) {
-            setBallColors("#0284C7", "#BAE6FD");
+            setBallColors("#0369A1", "#BAE6FD");
         } else if (MODE_NEAR.equals(mode)) {
-            setBallColors("#D97706", "#FEF08A");
+            setBallColors("#D97706", "#FEF3C7");
         } else if (MODE_CLOSED.equals(mode)) {
-            setBallColors("#334155", "#94A3B8");
+            setBallColors("#334155", "#CBD5E1");
         } else {
-            setBallColors("#1D4ED8", "#93C5FD");
+            setBallColors("#0F766E", "#CCFBF1");
         }
     }
 
@@ -520,8 +520,8 @@ public class FloatingService extends Service {
         PanelContainer container = new PanelContainer(this);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(18));
-        bg.setColor(Color.parseColor("#080E1A"));
-        bg.setStroke(dp(1), Color.parseColor("#2A3D66"));
+        bg.setColor(Color.parseColor("#EDF2F0"));
+        bg.setStroke(dp(1), Color.parseColor("#D0DDD8"));
         container.setBackground(bg);
         container.setPadding(dp(2), dp(2), dp(2), dp(2));
 
@@ -937,7 +937,7 @@ public class FloatingService extends Service {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.1.1";
+            return "1.2.0";
         }
     }
 

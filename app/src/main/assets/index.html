@@ -5,16 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>门店效期计时器</title>
 <style>
+  /*
+   * v1.2.0 主题「青瓷 · 门店工作台」
+   * 依据：ui-ux-pro-max + design-taste-frontend + impeccable critique & audit
+   * 兼容：Android 5.1 WebView（无 CSS 变量 / Grid / gap），统一静态色板：
+   *   画布 #EDF2F0  卡片 #FFFFFF  次面 #F6F9F8  轨道 #E0E9E6  边框 #D0DDD8  强边 #9EB3AC
+   *   主墨 #111C1A  次墨 #3B4D49  弱墨 #566864
+   *   茶绿 #0F766E  浅底 #DCF2EC  深字 #0B5650  浅边 #B0D9CE
+   *   青蓝 #0369A1  浅底 #DFF0FA  深字 #074E75  浅边 #B0D4EA
+   *   石青 #475569  浅底 #E7ECEB  深字 #2D3A37
+   *   琥珀 #D97706  浅底 #FEF3C7  深字 #78350F  标底 #FDE08B
+   *   赤红 #B91C1C  浅底 #FEE2E2  边框 #E05252  深字 #881313  暗底 #7F1D1D
+   */
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; width: 100%; overflow: hidden; background: #070d19; color: #f8fafc; font-family: sans-serif; }
+  html, body {
+    height: 100%; width: 100%; overflow: hidden; background: #EDF2F0; color: #111C1A;
+    font-family: "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Droid Sans Fallback", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
   body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; position: relative; }
+  ::selection { background: #B0D9CE; color: #111C1A; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-thumb { background: #9EB3AC; border-radius: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  button {
+    font-family: inherit; color: inherit; cursor: pointer;
+    -webkit-transition: background-color 0.12s ease-out, opacity 0.12s ease-out;
+    transition: background-color 0.12s ease-out, opacity 0.12s ease-out;
+  }
+  button:active { opacity: 0.72; }
+  button:focus { outline: 2px solid #0F766E; outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) {
+    button { -webkit-transition: none; transition: none; }
+  }
+  .ico { display: inline-block; width: 18px; height: 18px; vertical-align: middle; }
+  .num, .clock-text, .countdown-big, .ult-time, .closing-clock, .time-picked-val, .time-opt, .range-val {
+    -webkit-font-feature-settings: "tnum"; font-feature-settings: "tnum";
+  }
 
   /* 顶部栏 */
   .top-bar {
-    padding: 12px 13px 10px;
-    background: -webkit-linear-gradient(top, #13213c 0%, #0d172a 100%);
-    background: linear-gradient(to bottom, #13213c 0%, #0d172a 100%);
-    border-bottom: 1px solid #1e3154;
+    padding: 12px 12px 10px; background: #EDF2F0;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .top-row {
@@ -25,182 +56,155 @@
   }
   .brand-wrap { min-width: 0; }
   .brand-line { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-  .brand-dot {
-    width: 8px; height: 8px; border-radius: 4px; background: #38bdf8;
-    margin-right: 7px; box-shadow: 0 0 8px rgba(56,189,248,0.85);
-  }
-  .brand-title { font-size: 16px; font-weight: bold; color: #f8fafc; letter-spacing: 0.4px; }
-  .ver-tag {
-    font-size: 10px; color: #7dd3fc; background: #0f294a; border: 1px solid #1d4ed8;
-    border-radius: 9px; padding: 1px 6px; margin-left: 6px; font-weight: bold;
-  }
-  .clock-text { font-size: 11px; color: #94a3b8; margin-top: 3px; font-family: monospace; letter-spacing: 0.5px; }
+  .brand-title { font-size: 17px; font-weight: bold; color: #111C1A; white-space: nowrap; }
+  .ver-tag { font-size: 12px; color: #566864; margin-left: 7px; font-weight: normal; }
+  .clock-text { font-size: 13px; color: #3B4D49; margin-top: 2px; }
   .top-right { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-shrink: 0; flex-shrink: 0; }
   .top-btn {
-    background: #17253f; color: #cbd5e1; border: 1px solid #2b3f66;
-    font-size: 12px; font-weight: bold; padding: 5px 10px; border-radius: 9px; margin-left: 5px;
+    min-height: 44px; min-width: 46px; padding: 0 11px; margin-left: 6px;
+    background: #FFFFFF; color: #111C1A; border: 1px solid #D0DDD8;
+    font-size: 13px; font-weight: bold; border-radius: 10px;
   }
-  .top-btn.ring { color: #fde047; border-color: #4b5563; background: #1e293b; }
-  .top-btn.setting { color: #7dd3fc; border-color: #1e4b7a; background: #0f243d; }
-  .top-btn.locked { background: #7f1d1d; color: #fecaca; border-color: #ef4444; }
+  .top-btn.subtle { background: #E0E9E6; border-color: #D0DDD8; color: #2D3A37; }
+  .top-btn.locked { background: #B91C1C; color: #FFFFFF; border-color: #B91C1C; }
 
-  /* 现代分段标签栏 */
+  @media (max-width: 380px) {
+    .ver-tag { display: none; }
+    .top-btn { padding: 0 9px; margin-left: 5px; }
+  }
+
+  /* 分段标签栏 */
   .tabs {
     display: -webkit-flex; display: flex;
-    background: #070d19; padding: 3px; border-radius: 11px; border: 1px solid #1d2e4f;
+    background: #E0E9E6; padding: 3px; border-radius: 12px;
   }
   .tab-btn {
-    -webkit-flex: 1; flex: 1; text-align: center; padding: 8px 4px;
-    font-size: 13px; font-weight: bold; color: #94a3b8; border-radius: 8px; border: none; background: transparent;
+    -webkit-flex: 1; flex: 1; text-align: center; min-height: 44px; padding: 0 6px;
+    font-size: 15px; font-weight: bold; color: #566864; border-radius: 9px; border: none; background: transparent;
   }
-  .tab-btn.active {
-    background: -webkit-linear-gradient(left, #1d4ed8 0%, #0284c7 100%);
-    background: linear-gradient(to right, #1d4ed8 0%, #0284c7 100%);
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(2,132,199,0.35);
-  }
+  .tab-btn.active { background: #FFFFFF; color: #0B5650; box-shadow: 0 1px 3px rgba(17,28,26,0.14); }
   .tab-badge {
-    display: inline-block; min-width: 17px; height: 17px; line-height: 17px;
-    font-size: 10px; border-radius: 9px; padding: 0 5px; margin-left: 5px;
-    background: #ef4444; color: #ffffff; vertical-align: middle; font-weight: bold;
+    display: inline-block; min-width: 20px; height: 20px; line-height: 20px;
+    font-size: 12px; border-radius: 10px; padding: 0 6px; margin-left: 6px;
+    background: #B91C1C; color: #FFFFFF; vertical-align: 1px; font-weight: bold;
   }
-  .tab-badge.cyan { background: #0ea5e9; }
+  .tab-badge.cyan { background: #0369A1; }
+  .tab-badge.amber { background: #D97706; }
 
-  /* 顶部副状态条 */
+  /* 副状态条 */
   .sub-info-bar {
     display: -webkit-flex; display: flex;
+    -webkit-flex-wrap: wrap; flex-wrap: wrap;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
-    padding: 6px 13px; background: #0a1222; border-bottom: 1px solid #16233d;
-    font-size: 11px; color: #94a3b8;
+    padding: 6px 12px; border-top: 1px solid #D0DDD8; border-bottom: 1px solid #D0DDD8;
+    font-size: 12px; color: #566864; background: #EDF2F0;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
-  .sub-pill { color: #93c5fd; }
+  .sub-pill { color: #3B4D49; margin-right: 6px; }
   .sub-tags { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .mini-chip {
-    font-size: 10px; padding: 1px 6px; border-radius: 6px; margin-left: 5px;
-    background: #14223b; color: #cbd5e1; border: 1px solid #24375a;
+    font-size: 12px; padding: 2px 7px; border-radius: 6px; margin-left: 5px;
+    background: #E0E9E6; color: #3B4D49; font-weight: bold; white-space: nowrap;
   }
-  .mini-chip.lock { color: #86efac; border-color: #166534; background: #0d261a; }
-  .mini-chip.close { color: #fbbf24; border-color: #92400e; background: #2b1a07; }
+  .mini-chip.lock { background: #DCF2EC; color: #0B5650; }
+  .mini-chip.close { background: #FEF3C7; color: #78350F; }
 
   /* 响铃横幅 */
   .alarm-banner {
     display: none;
-    background: -webkit-linear-gradient(left, #b91c1c 0%, #dc2626 100%);
-    background: linear-gradient(to right, #b91c1c 0%, #dc2626 100%);
-    border-bottom: 1px solid #f87171;
-    padding: 9px 12px; color: #ffffff; font-size: 13px; font-weight: bold;
+    background: #B91C1C; padding: 8px 8px 8px 10px; color: #FFFFFF;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .alarm-banner.show { display: -webkit-flex; display: flex; }
-  .alarm-text { -webkit-flex: 1; flex: 1; margin-right: 8px; line-height: 1.35; text-shadow: 0 1px 2px rgba(0,0,0,0.45); }
+  .alarm-text-btn {
+    -webkit-flex: 1; flex: 1; margin-right: 8px; line-height: 1.4; font-size: 14px; font-weight: bold;
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    background: transparent; border: none; color: #FFFFFF; text-align: left; padding: 4px 2px; min-height: 44px;
+  }
+  .alarm-text-btn:focus { outline: 2px solid #FFFFFF; outline-offset: 1px; }
+  .alarm-text-btn .ico { -webkit-flex-shrink: 0; flex-shrink: 0; margin-right: 8px; }
   .alarm-stop-btn {
-    background: #ffffff; color: #b91c1c; border: none; border-radius: 8px;
-    padding: 6px 11px; font-size: 12px; font-weight: bold; -webkit-flex-shrink: 0; flex-shrink: 0;
+    min-height: 44px; padding: 0 14px; background: #FFFFFF; color: #B91C1C; border: none; border-radius: 10px;
+    font-size: 15px; font-weight: bold; -webkit-flex-shrink: 0; flex-shrink: 0;
   }
 
   /* 轻提示 */
   .toast-bar {
-    display: none; position: fixed; top: 58px; left: 16px; right: 16px; z-index: 160;
-    background: #065f46; color: #ecfdf5; border: 1px solid #10b981;
-    padding: 8px 12px; border-radius: 10px; font-size: 12px; text-align: center;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    display: none; position: fixed; top: 64px; left: 16px; right: 16px; z-index: 160;
+    background: #111C1A; color: #FFFFFF;
+    padding: 10px 14px; border-radius: 10px; font-size: 14px; text-align: center; line-height: 1.4;
+    box-shadow: 0 6px 18px rgba(17,28,26,0.28);
   }
   .toast-bar.show { display: block; }
 
   /* 列表主区域 */
   .content {
-    -webkit-flex: 1; flex: 1; overflow-y: auto; padding: 10px 12px 12px;
+    -webkit-flex: 1; flex: 1; overflow-y: auto; padding: 12px 12px 12px;
     -webkit-overflow-scrolling: touch;
   }
   .empty-tip {
-    text-align: center; color: #64748b; font-size: 13px; margin-top: 46px;
-    line-height: 1.75; padding: 0 14px;
+    text-align: center; color: #566864; font-size: 14px; margin-top: 44px;
+    line-height: 1.75; padding: 0 20px;
   }
+  .empty-ico { display: block; width: 42px; height: 42px; margin: 0 auto 12px; color: #8CA59D; }
+  .empty-tip b { display: block; color: #111C1A; font-size: 16px; margin-bottom: 6px; }
 
-  /* 分区标题头（茶汤 / 固体） */
+  /* 分区标题 */
   .group-header {
     display: -webkit-flex; display: flex;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
-    padding: 4px 2px 7px; margin-top: 2px;
+    padding: 0 2px 8px;
   }
-  .group-header.second { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #1f3154; }
+  .group-header.second { margin-top: 16px; }
   .group-left { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-  .group-dot { width: 9px; height: 9px; border-radius: 5px; margin-right: 7px; }
-  .group-dot.tea { background: #38bdf8; box-shadow: 0 0 6px rgba(56,189,248,0.8); }
-  .group-dot.solid { background: #a78bfa; box-shadow: 0 0 6px rgba(167,139,250,0.8); }
-  .group-title { font-size: 12px; font-weight: bold; letter-spacing: 0.5px; }
-  .group-title.tea { color: #7dd3fc; }
-  .group-title.solid { color: #c4b5fd; }
-  .group-count {
-    font-size: 10px; font-weight: bold; padding: 1px 7px; border-radius: 10px;
-  }
-  .group-count.tea { background: #0c3554; color: #bae6fd; border: 1px solid #0284c7; }
-  .group-count.solid { background: #261a4a; color: #ddd6fe; border: 1px solid #7c3aed; }
+  .group-dot { width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
+  .group-dot.urgent { background: #B91C1C; }
+  .group-dot.tea { background: #0F766E; }
+  .group-dot.solid { background: #475569; }
+  .group-title { font-size: 13px; font-weight: bold; color: #3B4D49; }
+  .group-title.urgent { color: #881313; }
+  .group-count { font-size: 12px; color: #566864; }
+  .group-count.urgent { color: #881313; font-weight: bold; }
 
-  /* 整卡液位式倒计时卡片（三层防遮挡结构） */
+  /* 液位式倒计时卡片（软底液位 + 底部细进度线，绝不穿透数字） */
   .card {
     position: relative;
-    background: #0d1628;
-    border: 1px solid #223557;
-    border-left: 4px solid #38bdf8;
-    border-radius: 13px;
-    padding: 11px 12px;
-    margin-bottom: 9px;
-    overflow: hidden;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.28);
+    background: #FFFFFF; border: 1px solid #D0DDD8; border-radius: 12px;
+    padding: 12px 10px 13px 14px; margin-bottom: 8px; overflow: hidden;
   }
-  .card.cat-tea { background: #0a192b; border-color: #164e73; border-left-color: #38bdf8; }
-  .card.cat-solid { background: #141129; border-color: #3e2a70; border-left-color: #a78bfa; }
-  .card.state-prewarn { background: #261907; border-color: #d97706; border-left-color: #fbbf24; }
-  .card.state-action { background: #3b0d14; border-color: #ef4444; border-left-color: #ff4d4f; }
-  .card.state-ultimatum {
-    background: #4c0910; border: 1px solid #ff4d4f; border-left: 5px solid #ffffff;
-    box-shadow: 0 0 12px rgba(239,68,68,0.5);
-  }
-  .card.state-brewing { background: #0a1f36; border-color: #0284c7; border-left-color: #38bdf8; }
-  .card.state-ready { background: #450a0a; border-color: #ef4444; border-left-color: #fb923c; }
+  .card.cat-tea { border-color: #B0D9CE; }
+  .card.cat-solid { border-color: #D0DDD8; }
+  .card.state-prewarn { background: #FEF3C7; border-color: #D97706; }
+  .card.state-action { background: #FEE2E2; border-color: #E05252; }
+  .card.state-ultimatum { background: #B91C1C; border-color: #7F1D1D; }
+  .card.state-brewing { border-color: #B0D4EA; }
+  .card.state-ready { background: #FEE2E2; border-color: #E05252; }
 
-  /* 中层：整卡液位填充（z-index: 1，绝不遮挡文字） */
   .liquid-fill {
-    position: absolute; top: 0; left: 0; bottom: 0; z-index: 1;
-    pointer-events: none;
-    border-right: 2px solid rgba(255,255,255,0.25);
+    position: absolute; top: 0; left: 0; bottom: 0; z-index: 1; pointer-events: none;
   }
-  .liquid-fill.tea {
-    background: -webkit-linear-gradient(left, rgba(2,132,199,0.20) 0%, rgba(14,165,233,0.36) 100%);
-    background: linear-gradient(to right, rgba(2,132,199,0.20) 0%, rgba(14,165,233,0.36) 100%);
-    border-right-color: rgba(125,211,252,0.75);
-  }
-  .liquid-fill.solid {
-    background: -webkit-linear-gradient(left, rgba(109,40,217,0.22) 0%, rgba(139,92,246,0.38) 100%);
-    background: linear-gradient(to right, rgba(109,40,217,0.22) 0%, rgba(139,92,246,0.38) 100%);
-    border-right-color: rgba(196,181,253,0.75);
-  }
-  .liquid-fill.prewarn {
-    background: -webkit-linear-gradient(left, rgba(217,119,6,0.24) 0%, rgba(245,158,11,0.42) 100%);
-    background: linear-gradient(to right, rgba(217,119,6,0.24) 0%, rgba(245,158,11,0.42) 100%);
-    border-right-color: rgba(253,224,71,0.85);
-  }
-  .liquid-fill.action, .liquid-fill.ultimatum {
-    background: rgba(220,38,38,0.32);
-    border-right-color: rgba(254,202,202,0.6);
-  }
-  .liquid-fill.brewing {
-    background: -webkit-linear-gradient(left, rgba(3,105,161,0.24) 0%, rgba(56,189,248,0.38) 100%);
-    background: linear-gradient(to right, rgba(3,105,161,0.24) 0%, rgba(56,189,248,0.38) 100%);
-    border-right-color: rgba(186,230,253,0.8);
-  }
-  .liquid-fill.ready {
-    background: rgba(220,38,38,0.38);
-    border-right: none;
-  }
+  .liquid-fill.tea { background: rgba(15,118,110,0.09); }
+  .liquid-fill.solid { background: rgba(71,85,105,0.08); }
+  .liquid-fill.prewarn { background: rgba(217,119,6,0.14); }
+  .liquid-fill.action { background: rgba(185,28,28,0.06); }
+  .liquid-fill.ultimatum { background: rgba(255,255,255,0.08); }
+  .liquid-fill.brewing { background: rgba(3,105,161,0.09); }
+  .liquid-fill.ready { background: rgba(185,28,28,0.06); }
 
-  /* 顶层内容（z-index: 2，高对比文字） */
+  .liquid-bar {
+    position: absolute; left: 0; bottom: 0; height: 3px; z-index: 1; pointer-events: none;
+  }
+  .liquid-bar.tea { background: #0F766E; }
+  .liquid-bar.solid { background: #475569; }
+  .liquid-bar.prewarn { background: #D97706; }
+  .liquid-bar.action, .liquid-bar.ready { background: #B91C1C; }
+  .liquid-bar.ultimatum { background: #FFFFFF; }
+  .liquid-bar.brewing { background: #0369A1; }
+
   .card-inner { position: relative; z-index: 2; }
   .card-main {
     display: -webkit-flex; display: flex;
@@ -210,76 +214,70 @@
   .card-left { -webkit-flex: 1; flex: 1; min-width: 0; margin-right: 8px; }
   .title-line { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
   .card-name {
-    font-size: 16px; font-weight: bold; color: #ffffff; margin-right: 6px;
-    word-break: break-all; text-shadow: 0 1px 3px rgba(0,0,0,0.75);
+    font-size: 17px; font-weight: bold; color: #111C1A; margin-right: 6px;
+    word-wrap: break-word; overflow-wrap: break-word;
   }
-  .badge { font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: bold; }
-  .badge.tea { background: rgba(12,74,110,0.92); color: #bae6fd; border: 1px solid #38bdf8; }
-  .badge.solid { background: rgba(59,29,115,0.92); color: #e9d5ff; border: 1px solid #a78bfa; }
-  .badge.prewarn { background: #78350f; color: #fef08a; border: 1px solid #f59e0b; }
-  .badge.action { background: #991b1b; color: #fecaca; border: 1px solid #f87171; }
-  .badge.ultimatum { background: #dc2626; color: #ffffff; border: 1px solid #ffffff; }
-  .badge.brewing { background: #0c4a6e; color: #bae6fd; border: 1px solid #38bdf8; }
-  .badge.ready { background: #991b1b; color: #fed7aa; border: 1px solid #fb923c; }
+  .batch-tag {
+    font-size: 12px; color: #566864; margin-right: 6px; font-weight: normal;
+  }
+  .badge { font-size: 12px; padding: 1px 7px; border-radius: 6px; font-weight: bold; }
+  .badge.tea { background: #DCF2EC; color: #0B5650; }
+  .badge.solid { background: #E7ECEB; color: #2D3A37; }
+  .badge.prewarn { background: #FDE08B; color: #78350F; }
+  .badge.action { background: #B91C1C; color: #FFFFFF; }
+  .badge.ultimatum { background: #FFFFFF; color: #B91C1C; }
+  .badge.brewing { background: #DFF0FA; color: #074E75; }
+  .badge.ready { background: #B91C1C; color: #FFFFFF; }
 
-  .sub-time {
-    font-size: 11px; color: #dbeafe; margin-top: 4px;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.75);
-  }
-  .sub-time.muted { color: #cbd5e1; }
-  .sub-time.warn-red { color: #fecaca; font-weight: bold; }
+  .sub-time { font-size: 13px; color: #566864; margin-top: 4px; }
+  .sub-time.warn-red { color: #881313; font-weight: bold; }
+  .state-prewarn .sub-time { color: #78350F; }
+  .state-action .sub-time, .state-ready .sub-time { color: #881313; }
 
   .card-right { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-shrink: 0; flex-shrink: 0; }
-  .countdown-big {
-    font-size: 18px; font-weight: bold; color: #ffffff;
-    font-family: monospace; margin-right: 9px; white-space: nowrap;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.85);
-  }
-  .countdown-big.prewarn { color: #fde047; }
-  .countdown-big.action { color: #fca5a5; font-size: 14px; }
-  .countdown-big.ultimatum { color: #ffffff; font-size: 14px; }
-  .countdown-big.ready { color: #fca5a5; font-size: 14px; }
+  .countdown-big { font-size: 22px; font-weight: bold; color: #111C1A; margin-right: 6px; white-space: nowrap; }
+  .countdown-big.prewarn { color: #78350F; }
+  .countdown-big.action { color: #B91C1C; font-size: 17px; }
+  .countdown-big.ready { color: #B91C1C; font-size: 15px; }
+  .countdown-big.ultimatum { color: #FFFFFF; font-size: 16px; }
+  .state-ultimatum .card-name, .state-ultimatum .batch-tag { color: #FFFFFF; }
+  .state-ultimatum .sub-time { color: #FEE2E2; }
 
   .del-btn {
-    background: rgba(15,23,42,0.82); border: 1px solid rgba(148,163,184,0.45); color: #e2e8f0;
-    width: 30px; height: 30px; border-radius: 15px; font-size: 17px; line-height: 28px; text-align: center;
+    width: 44px; height: 44px; border-radius: 22px; border: none;
+    background: transparent; color: #566864; text-align: center; padding: 0;
   }
+  .del-btn .ico { width: 20px; height: 20px; }
+  .state-ultimatum .del-btn { color: #FFFFFF; }
   .done-btn {
-    background: #dc2626; border: 1px solid #fecaca; color: #ffffff;
-    padding: 6px 12px; border-radius: 9px; font-size: 12px; font-weight: bold;
+    min-height: 44px; padding: 0 14px; border-radius: 10px; border: none;
+    background: #B91C1C; color: #FFFFFF; font-size: 15px; font-weight: bold;
   }
+  .done-btn.brew { background: #0369A1; }
 
   .danger-strip {
-    margin-top: 8px; padding: 6px 8px; border-radius: 7px;
-    background: rgba(127,29,29,0.92); border: 1px solid #f87171;
-    color: #fef2f2; font-size: 12px; font-weight: bold; text-align: center;
-    letter-spacing: 0.4px;
+    margin-top: 10px; padding: 7px 10px; border-radius: 8px;
+    background: rgba(185,28,28,0.10); color: #881313; font-size: 13px; font-weight: bold;
   }
-  .danger-strip.ultimatum {
-    background: #dc2626; border: 1px solid #ffffff; color: #ffffff;
-  }
+  .danger-strip.ultimatum { background: #FFFFFF; color: #B91C1C; }
 
   /* 撤销条 */
   .undo-bar {
-    display: none;
-    background: #17233b; border-top: 1px solid #334e7d;
-    padding: 8px 12px; color: #f1f5f9; font-size: 12px;
+    display: none; background: #111C1A; padding: 6px 8px 6px 14px; color: #FFFFFF; font-size: 14px;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .undo-bar.show { display: -webkit-flex; display: flex; }
   .undo-btn {
-    background: #f59e0b; color: #111827; border: none; border-radius: 7px;
-    padding: 5px 13px; font-size: 12px; font-weight: bold; margin-left: 8px;
+    min-height: 44px; padding: 0 16px; margin-left: 8px; border: none; border-radius: 8px;
+    background: #FDE08B; color: #111C1A; font-size: 14px; font-weight: bold;
   }
 
-  /* 底部快捷操作区 */
+  /* 底部快捷操作区（限高可滚，防止预设过多挤没列表） */
   .footer {
-    padding: 8px 8px 10px;
-    background: -webkit-linear-gradient(top, #0e192e 0%, #091120 100%);
-    background: linear-gradient(to bottom, #0e192e 0%, #091120 100%);
-    border-top: 1px solid #1d2f52;
+    padding: 8px 9px 10px; background: #FFFFFF; border-top: 1px solid #D0DDD8;
+    max-height: 134px; overflow-y: auto; -webkit-overflow-scrolling: touch;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .btn-row {
@@ -288,54 +286,39 @@
     -webkit-justify-content: flex-start; justify-content: flex-start;
   }
   .quick-btn {
-    -webkit-flex: 1 0 30%; flex: 1 0 30%;
-    margin: 3px; padding: 9px 4px;
-    background: -webkit-linear-gradient(top, #2e2063 0%, #1e1545 100%);
-    background: linear-gradient(to bottom, #2e2063 0%, #1e1545 100%);
-    border: 1px solid #6d28d9; color: #f5f3ff;
-    border-radius: 11px; font-size: 13px; font-weight: bold; text-align: center;
-    min-width: 84px;
+    -webkit-flex: 1 0 30%; flex: 1 0 30%; min-width: 84px; min-height: 54px;
+    margin: 3px; padding: 6px 4px;
+    background: #E7ECEB; border: 1px solid #D0DDD8; color: #111C1A;
+    border-radius: 12px; font-size: 15px; font-weight: bold; text-align: center;
   }
-  .quick-btn.tea {
-    background: -webkit-linear-gradient(top, #0e4a6e 0%, #09324d 100%);
-    background: linear-gradient(to bottom, #0e4a6e 0%, #09324d 100%);
-    border-color: #0284c7; color: #e0f2fe;
-  }
-  .quick-btn.custom {
-    background: -webkit-linear-gradient(top, #1e2c45 0%, #131d30 100%);
-    background: linear-gradient(to bottom, #1e2c45 0%, #131d30 100%);
-    border-color: #475569; color: #e2e8f0;
-  }
-  .quick-sub { display: block; font-size: 10px; font-weight: normal; color: #c4b5fd; margin-top: 2px; }
-  .quick-btn.tea .quick-sub { color: #7dd3fc; }
-  .quick-btn.custom .quick-sub { color: #94a3b8; }
+  .quick-btn.tea { background: #DCF2EC; border-color: #B0D9CE; color: #0B5650; }
+  .quick-btn.brew { background: #DFF0FA; border-color: #B0D4EA; color: #074E75; }
+  .quick-btn.custom { background: #FFFFFF; border: 1px dashed #9EB3AC; color: #3B4D49; }
+  .quick-sub { display: block; font-size: 12px; font-weight: normal; color: #566864; margin-top: 2px; }
+  .quick-btn.tea .quick-sub { color: #0B5650; }
+  .quick-btn.brew .quick-sub { color: #074E75; }
 
   /* 最终通牒强制处理层（未确认废弃前禁止收起） */
   .ultimatum-overlay {
     display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0;
-    z-index: 140; background: #2c070b;
+    z-index: 140; background: #FEE2E2;
     -webkit-flex-direction: column; flex-direction: column;
   }
   .ultimatum-overlay.show { display: -webkit-flex; display: flex; }
   .ultimatum-head {
-    padding: 14px 14px 12px;
-    background: -webkit-linear-gradient(left, #991b1b 0%, #dc2626 100%);
-    background: linear-gradient(to right, #991b1b 0%, #dc2626 100%);
-    border-bottom: 2px solid #fca5a5; text-align: center;
+    padding: 16px 16px 14px; background: #B91C1C; text-align: center;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
   .ultimatum-tag {
-    display: inline-block; padding: 3px 12px; border-radius: 14px;
-    background: #ffffff; color: #b91c1c; font-size: 11px; font-weight: bold; margin-bottom: 6px;
+    display: inline-block; padding: 3px 10px; border-radius: 6px;
+    background: #FFFFFF; color: #B91C1C; font-size: 12px; font-weight: bold; margin-bottom: 8px;
   }
-  .ultimatum-title { font-size: 20px; font-weight: bold; color: #ffffff; }
-  .ultimatum-sub { font-size: 12px; color: #fee2e2; margin-top: 4px; }
-  .ultimatum-list {
-    -webkit-flex: 1; flex: 1; overflow-y: auto; padding: 14px 14px;
-  }
+  .ultimatum-title { font-size: 22px; font-weight: bold; color: #FFFFFF; }
+  .ultimatum-sub { font-size: 13px; color: #FEE2E2; margin-top: 6px; line-height: 1.5; }
+  .ultimatum-list { -webkit-flex: 1; flex: 1; overflow-y: auto; padding: 14px; }
   .ult-card {
-    background: #450a0a; border: 2px solid #f87171; border-radius: 13px;
-    padding: 13px; margin-bottom: 11px;
+    background: #FFFFFF; border: 2px solid #E05252; border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
   }
   .ult-card-top {
     display: -webkit-flex; display: flex;
@@ -343,24 +326,22 @@
     -webkit-align-items: center; align-items: center;
     margin-bottom: 8px;
   }
-  .ult-name { font-size: 18px; font-weight: bold; color: #ffffff; }
-  .ult-time { font-size: 15px; font-weight: bold; font-family: monospace; color: #fde047; }
-  .ult-info { font-size: 12px; color: #fecaca; margin-bottom: 10px; line-height: 1.5; }
+  .ult-name { font-size: 19px; font-weight: bold; color: #111C1A; }
+  .ult-time { font-size: 16px; font-weight: bold; color: #B91C1C; }
+  .ult-info { font-size: 13px; color: #3B4D49; margin-bottom: 12px; line-height: 1.6; }
   .ult-btn {
-    width: 100%; padding: 12px; border-radius: 10px;
-    background: #ffffff; color: #b91c1c; border: none;
-    font-size: 15px; font-weight: bold;
+    width: 100%; min-height: 50px; border-radius: 12px; border: none;
+    background: #B91C1C; color: #FFFFFF; font-size: 17px; font-weight: bold;
   }
   .ultimatum-foot {
-    padding: 10px 14px; background: #1f0609; border-top: 1px solid #7f1d1d;
-    text-align: center; font-size: 12px; color: #fca5a5;
+    padding: 12px 14px; background: #7F1D1D; text-align: center; font-size: 13px; color: #FEE2E2;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
 
-  /* 门店闭店专属界面 */
+  /* 闭店界面 */
   .closing-overlay {
     display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0;
-    z-index: 95; background: #080f1e;
+    z-index: 95; background: #EDF2F0;
     -webkit-flex-direction: column; flex-direction: column;
   }
   .closing-overlay.show { display: -webkit-flex; display: flex; }
@@ -368,7 +349,7 @@
     display: -webkit-flex; display: flex;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
-    padding: 12px 14px; background: #101a2e; border-bottom: 1px solid #1e2d4a;
+    padding: 12px 12px; border-bottom: 1px solid #D0DDD8;
   }
   .closing-body {
     -webkit-flex: 1; flex: 1; padding: 24px 20px;
@@ -379,161 +360,172 @@
     text-align: center;
   }
   .closing-badge {
-    display: inline-block; padding: 6px 16px; border-radius: 20px;
-    background: #78350f; border: 1px solid #f59e0b; color: #fde68a;
-    font-size: 12px; font-weight: bold; margin-bottom: 16px;
+    display: inline-block; padding: 4px 12px; border-radius: 6px;
+    background: #FEF3C7; color: #78350F; font-size: 13px; font-weight: bold; margin-bottom: 14px;
   }
-  .closing-title { font-size: 26px; font-weight: bold; color: #f8fafc; margin-bottom: 10px; }
-  .closing-clock { font-size: 20px; font-family: monospace; color: #38bdf8; margin-bottom: 16px; font-weight: bold; }
-  .closing-desc { font-size: 13px; color: #cbd5e1; line-height: 1.7; margin-bottom: 18px; max-width: 300px; }
+  .closing-title { font-size: 28px; font-weight: bold; color: #111C1A; margin-bottom: 6px; }
+  .closing-clock { font-size: 22px; color: #0F766E; margin-bottom: 18px; font-weight: bold; }
+  .closing-desc { font-size: 14px; color: #3B4D49; line-height: 1.7; margin-bottom: 18px; max-width: 300px; }
   .closing-summary {
-    width: 100%; max-width: 300px; background: #141e33; border: 1px solid #26395e;
-    border-radius: 10px; padding: 10px 14px; margin-bottom: 24px;
-    font-size: 12px; color: #94a3b8; line-height: 1.6;
+    width: 100%; max-width: 300px; background: #FFFFFF; border: 1px solid #D0DDD8;
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 22px;
+    font-size: 14px; color: #3B4D49; line-height: 1.6;
   }
-  .closing-summary b { color: #f8fafc; }
+  .closing-summary b { color: #111C1A; }
   .closing-action-btn {
-    width: 100%; max-width: 300px; padding: 15px 16px; border-radius: 12px;
-    background: #dc2626; border: 1px solid #f87171; color: #ffffff;
-    font-size: 16px; font-weight: bold;
+    width: 100%; max-width: 300px; min-height: 52px; border-radius: 12px; border: none;
+    background: #0F766E; color: #FFFFFF; font-size: 17px; font-weight: bold;
   }
-  .closing-foot-tip { font-size: 11px; color: #64748b; margin-top: 16px; line-height: 1.5; }
+  .closing-foot-tip { font-size: 12px; color: #566864; margin-top: 16px; line-height: 1.6; max-width: 300px; }
 
   /* 弹窗通用 */
   .modal-mask {
     display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0;
-    background: rgba(2,6,15,0.82); z-index: 110; padding: 14px 12px; overflow-y: auto;
+    background: rgba(17,28,26,0.58); z-index: 110; padding: 16px 12px; overflow-y: auto;
   }
   .modal-mask.show { display: block; }
   .modal-mask.top-z { z-index: 150; }
   .modal {
-    background: #111c33; border: 1px solid #2d436e; border-radius: 16px;
-    padding: 15px; margin-top: 10px; margin-bottom: 14px;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+    background: #FFFFFF; border-radius: 16px;
+    padding: 16px; margin-top: 40px; margin-bottom: 16px;
+    box-shadow: 0 12px 32px rgba(17,28,26,0.28);
   }
-  .modal h3 { font-size: 15px; margin-bottom: 10px; color: #f8fafc; }
-  .modal-note { font-size: 12px; color: #cbd5e1; line-height: 1.6; margin-bottom: 12px; }
-  .field-label { font-size: 11px; color: #94a3b8; margin-bottom: 4px; display: block; }
+  .modal.tall { margin-top: 10px; }
+  .modal h3 { font-size: 17px; margin-bottom: 10px; color: #111C1A; line-height: 1.35; }
+  .modal-note { font-size: 14px; color: #3B4D49; line-height: 1.6; margin-bottom: 12px; }
+  .field-label { font-size: 13px; color: #3B4D49; margin-bottom: 5px; display: block; font-weight: bold; }
   .modal input[type="text"], .modal input[type="number"] {
-    width: 100%; background: #080f1f; border: 1px solid #2f446b; color: #ffffff;
-    border-radius: 9px; padding: 9px 10px; font-size: 14px; margin-bottom: 10px;
+    width: 100%; min-height: 44px; background: #F6F9F8; border: 1px solid #D0DDD8; color: #111C1A;
+    border-radius: 10px; padding: 9px 11px; font-size: 16px; margin-bottom: 12px; font-family: inherit;
   }
+  .modal input[type="text"]:focus, .modal input[type="number"]:focus { outline: none; border-color: #0F766E; background: #FFFFFF; }
+  .modal input::-webkit-input-placeholder { color: #566864; }
   .input-pair { display: -webkit-flex; display: flex; }
   .input-pair > div { -webkit-flex: 1; flex: 1; }
-  .input-pair > div:first-child { margin-right: 8px; }
-  .modal-actions { text-align: right; margin-top: 8px; }
-  .m-btn { border: none; border-radius: 9px; padding: 9px 15px; font-size: 13px; margin-left: 6px; font-weight: bold; }
-  .m-cancel { background: #26344f; color: #cbd5e1; }
-  .m-ok { background: #2563eb; color: #ffffff; }
-  .m-green { background: #16a34a; color: #ffffff; }
-  .m-danger { background: #dc2626; color: #ffffff; }
+  .input-pair > div:first-child { margin-right: 10px; }
+  .modal-actions { text-align: right; margin-top: 10px; }
+  .m-btn {
+    min-height: 44px; padding: 0 16px; border: none; border-radius: 10px;
+    font-size: 15px; margin-left: 8px; font-weight: bold;
+  }
+  .m-cancel { background: #E0E9E6; color: #111C1A; }
+  .m-ok, .m-green { background: #0F766E; color: #FFFFFF; }
+  .m-danger { background: #B91C1C; color: #FFFFFF; }
 
-  /* 弹窗内模式切换与快捷分钟 */
+  /* 分段选择 */
   .seg-row {
     display: -webkit-flex; display: flex;
-    background: #080f1f; padding: 3px; border-radius: 9px; border: 1px solid #233659;
-    margin-bottom: 11px;
+    background: #E0E9E6; padding: 3px; border-radius: 10px; margin-bottom: 12px;
   }
   .seg-btn {
-    -webkit-flex: 1; flex: 1; padding: 7px 4px; font-size: 12px; font-weight: bold;
-    color: #94a3b8; background: transparent; border: none; border-radius: 7px;
+    -webkit-flex: 1; flex: 1; min-height: 44px; padding: 0 4px; font-size: 14px; font-weight: bold;
+    color: #566864; background: transparent; border: none; border-radius: 8px;
   }
-  .seg-btn.active { background: #1d4ed8; color: #ffffff; }
-  .seg-btn.active.tea { background: #0284c7; color: #ffffff; }
-  .seg-btn.active.solid { background: #6d28d9; color: #ffffff; }
+  .seg-btn.active { background: #FFFFFF; color: #111C1A; box-shadow: 0 1px 3px rgba(17,28,26,0.14); }
+  .seg-btn.active.tea { color: #0B5650; }
+  .seg-btn.active.solid { color: #111C1A; }
 
-  /* 纯 HTML 双栏滚动时间列表选择器（彻底替代 Android Service 中失效的原生 select） */
+  /* 纯 HTML 双栏时间列表（替代悬浮窗中失效的原生 select） */
   .time-picked-display {
     display: -webkit-flex; display: flex;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
-    background: #081224; border: 1px solid #264170; border-radius: 10px;
-    padding: 7px 12px; margin-bottom: 8px;
+    background: #DCF2EC; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px;
   }
-  .time-picked-label { font-size: 12px; color: #94a3b8; }
-  .time-picked-val {
-    font-size: 20px; font-weight: bold; font-family: monospace;
-    color: #38bdf8; letter-spacing: 1px;
-  }
-  .time-picker-cols {
-    display: -webkit-flex; display: flex;
-    margin-bottom: 10px;
-  }
-  .time-col {
-    -webkit-flex: 1; flex: 1;
-    background: #080f1f; border: 1px solid #253b63; border-radius: 10px;
-    overflow: hidden;
-  }
-  .time-col:first-child { margin-right: 8px; }
+  .time-picked-label { font-size: 13px; color: #0B5650; }
+  .time-picked-val { font-size: 24px; font-weight: bold; color: #0B5650; }
+  .time-picker-cols { display: -webkit-flex; display: flex; margin-bottom: 12px; }
+  .time-col { -webkit-flex: 1; flex: 1; background: #F6F9F8; border: 1px solid #D0DDD8; border-radius: 10px; overflow: hidden; }
+  .time-col:first-child { margin-right: 10px; }
   .time-col-head {
-    text-align: center; font-size: 11px; font-weight: bold; color: #93c5fd;
-    background: #101d38; padding: 5px 4px; border-bottom: 1px solid #1e3154;
+    text-align: center; font-size: 12px; font-weight: bold; color: #3B4D49;
+    background: #E0E9E6; padding: 6px 4px;
   }
-  .time-list {
-    height: 156px; overflow-y: auto; -webkit-overflow-scrolling: touch;
-    padding: 4px;
-  }
-  .time-list.compact { height: 132px; }
+  .time-list { height: 176px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px; }
+  .time-list.compact { height: 144px; }
   .time-opt {
-    display: block; width: 100%; border: none; background: transparent;
-    color: #cbd5e1; font-size: 14px; font-family: monospace; font-weight: bold;
-    text-align: center; padding: 8px 4px; border-radius: 7px; margin-bottom: 2px;
+    display: block; width: 100%; min-height: 44px; border: none; background: transparent;
+    color: #3B4D49; font-size: 16px; font-weight: bold;
+    text-align: center; padding: 0 4px; border-radius: 8px; margin-bottom: 2px;
   }
-  .time-opt.active {
-    background: -webkit-linear-gradient(left, #1d4ed8 0%, #0284c7 100%);
-    background: linear-gradient(to right, #1d4ed8 0%, #0284c7 100%);
-    color: #ffffff;
-    box-shadow: 0 2px 6px rgba(2,132,199,0.4);
-  }
+  .time-opt.active { background: #0F766E; color: #FFFFFF; }
   .preview-box {
-    background: #081224; border: 1px solid #1e3a5f; border-radius: 9px;
-    padding: 8px 10px; font-size: 12px; color: #7dd3fc; line-height: 1.5; margin-bottom: 10px;
+    background: #F6F9F8; border: 1px solid #D0DDD8; border-radius: 10px;
+    padding: 9px 12px; font-size: 13px; color: #3B4D49; line-height: 1.6; margin-bottom: 10px;
   }
+  .preview-box b { color: #0B5650; }
 
-  /* 删除防误触确认大按钮 */
+  /* 删除确认 */
   .del-choice-stack { margin-top: 8px; }
   .del-choice-btn {
-    width: 100%; padding: 12px; border-radius: 10px; border: none;
-    font-size: 14px; font-weight: bold; margin-bottom: 8px; text-align: center;
+    width: 100%; min-height: 50px; border-radius: 12px; border: none;
+    font-size: 16px; font-weight: bold; margin-bottom: 8px; text-align: center;
   }
-  .del-choice-btn.usedup { background: #15803d; color: #ffffff; border: 1px solid #4ade80; }
-  .del-choice-btn.remove { background: #b91c1c; color: #ffffff; border: 1px solid #f87171; }
-  .del-choice-btn.cancel { background: #26344f; color: #cbd5e1; margin-bottom: 0; }
+  .del-choice-btn.usedup { background: #0F766E; color: #FFFFFF; }
+  .del-choice-btn.remove { background: #B91C1C; color: #FFFFFF; }
+  .del-choice-btn.cancel { background: #E0E9E6; color: #111C1A; margin-bottom: 0; }
+
+  /* 停铃 = 完成任务 弹窗 */
+  .task-row {
+    display: -webkit-flex; display: flex;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    -webkit-align-items: center; align-items: center;
+    border: 1px solid #E05252; background: #FEE2E2; border-radius: 12px;
+    padding: 10px 10px 10px 12px; margin-bottom: 8px;
+  }
+  .task-row.brew { border-color: #B0D4EA; background: #DFF0FA; }
+  .task-main { -webkit-flex: 1; flex: 1; min-width: 0; margin-right: 8px; }
+  .task-name { font-size: 17px; font-weight: bold; color: #111C1A; word-wrap: break-word; overflow-wrap: break-word; }
+  .task-desc { font-size: 13px; color: #3B4D49; margin-top: 3px; }
+  .task-btn {
+    min-height: 44px; padding: 0 14px; border: none; border-radius: 10px;
+    background: #B91C1C; color: #FFFFFF; font-size: 15px; font-weight: bold; -webkit-flex-shrink: 0; flex-shrink: 0;
+  }
+  .task-btn.brew { background: #0369A1; }
+  .task-all-btn {
+    display: block; width: 100%; min-height: 52px; border: none; border-radius: 12px;
+    background: #B91C1C; color: #FFFFFF; font-size: 17px; font-weight: bold; margin-top: 8px;
+  }
+  .task-all-btn.brew { background: #0369A1; }
+  .task-all-btn.secondary {
+    background: #FFFFFF; color: #0B5650; border: 2px solid #0F766E; font-size: 15px; min-height: 46px;
+  }
+  .task-back-btn {
+    display: block; width: 100%; min-height: 46px; border: none; border-radius: 12px;
+    background: #E0E9E6; color: #111C1A; font-size: 15px; font-weight: bold; margin-top: 8px;
+  }
 
   /* 铃声弹窗 */
   .ring-row {
     display: -webkit-flex; display: flex;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
-    background: #080f1f; border: 1px solid #1e2d4a; border-radius: 10px;
-    padding: 10px; margin-bottom: 8px;
+    background: #F6F9F8; border: 1px solid #D0DDD8; border-radius: 12px;
+    padding: 10px 10px 10px 12px; margin-bottom: 8px;
   }
-  .ring-row.selected { border-color: #3b82f6; background: #14254d; }
-  .ring-name { font-size: 13px; font-weight: bold; color: #f1f5f9; }
-  .ring-desc { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-  .ring-ops { display: -webkit-flex; display: flex; -webkit-flex-shrink: 0; flex-shrink: 0; }
-  .ring-ops button {
-    border: none; border-radius: 7px; padding: 6px 10px; font-size: 12px; margin-left: 6px; font-weight: bold;
-  }
-  .btn-try { background: #334155; color: #e2e8f0; }
-  .btn-use { background: #1d4ed8; color: #ffffff; }
-  .btn-used { background: #065f46; color: #a7f3d0; }
+  .ring-row.selected { border-color: #0F766E; background: #DCF2EC; }
+  .ring-name { font-size: 15px; font-weight: bold; color: #111C1A; }
+  .ring-desc { font-size: 12px; color: #566864; margin-top: 2px; }
+  .ring-ops { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .ring-ops button { min-height: 44px; border: none; border-radius: 8px; padding: 0 12px; font-size: 14px; margin-left: 6px; font-weight: bold; }
+  .btn-try { background: #E0E9E6; color: #111C1A; }
+  .btn-use { background: #0F766E; color: #FFFFFF; }
+  .btn-used { display: inline-block; padding: 0 10px; font-size: 14px; font-weight: bold; color: #0B5650; margin-left: 6px; }
 
   /* 设置页 */
   .set-tabs {
     display: -webkit-flex; display: flex;
-    background: #080f1f; padding: 3px; border-radius: 9px; border: 1px solid #1e2d4a;
-    margin-bottom: 11px;
+    background: #E0E9E6; padding: 3px; border-radius: 10px; margin-bottom: 12px;
   }
   .set-tab {
-    -webkit-flex: 1; flex: 1; text-align: center; padding: 7px 3px;
-    font-size: 12px; font-weight: bold; color: #94a3b8; background: transparent; border: none; border-radius: 7px;
+    -webkit-flex: 1; flex: 1; text-align: center; min-height: 44px; padding: 0 3px;
+    font-size: 14px; font-weight: bold; color: #566864; background: transparent; border: none; border-radius: 8px;
   }
-  .set-tab.active { background: #1d4ed8; color: #ffffff; }
+  .set-tab.active { background: #FFFFFF; color: #0B5650; box-shadow: 0 1px 3px rgba(17,28,26,0.14); }
 
   .setting-card {
-    background: #080f1f; border: 1px solid #1e2f4f; border-radius: 11px;
-    padding: 10px 11px; margin-bottom: 9px;
+    background: #F6F9F8; border: 1px solid #D0DDD8; border-radius: 12px;
+    padding: 12px; margin-bottom: 10px;
   }
   .setting-head {
     display: -webkit-flex; display: flex;
@@ -541,22 +533,25 @@
     -webkit-align-items: center; align-items: center;
     margin-bottom: 6px;
   }
-  .setting-title { font-size: 13px; font-weight: bold; color: #f1f5f9; }
-  .setting-desc { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-top: 2px; }
+  .setting-title { font-size: 15px; font-weight: bold; color: #111C1A; }
+  .setting-desc { font-size: 13px; color: #566864; line-height: 1.5; margin-top: 3px; }
   .setting-right { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-  .range-val {
-    font-size: 12px; font-weight: bold; color: #38bdf8;
-    font-family: monospace; margin-right: 7px;
-  }
+  .range-val { font-size: 15px; font-weight: bold; color: #0B5650; margin-right: 8px; }
   .mini-reset-btn {
-    background: #1e293b; border: 1px solid #475569; color: #cbd5e1;
-    border-radius: 6px; padding: 3px 8px; font-size: 11px;
+    min-height: 44px; background: #E0E9E6; border: none; color: #111C1A;
+    border-radius: 8px; padding: 0 11px; font-size: 13px; font-weight: bold;
   }
-  .range-input { width: 100%; margin: 2px 0; vertical-align: middle; }
+  .range-input { -webkit-appearance: none; width: 100%; height: 44px; margin: 2px 0; background: transparent; vertical-align: middle; }
+  .range-input:focus { outline: 2px solid #0F766E; outline-offset: 2px; border-radius: 6px; }
+  .range-input::-webkit-slider-runnable-track { height: 6px; background: #D0DDD8; border-radius: 3px; }
+  .range-input::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 34px; height: 34px; border-radius: 17px; margin-top: -14px;
+    background: #0F766E; border: 3px solid #FFFFFF; box-shadow: 0 1px 4px rgba(17,28,26,0.35);
+  }
   .range-ticks {
     display: -webkit-flex; display: flex;
     -webkit-justify-content: space-between; justify-content: space-between;
-    font-size: 10px; color: #64748b; margin-top: 2px;
+    font-size: 12px; color: #566864; margin-top: 2px;
   }
   .switch-row {
     display: -webkit-flex; display: flex;
@@ -564,60 +559,61 @@
     -webkit-align-items: center; align-items: center;
   }
   .switch-btn {
-    padding: 6px 14px; border-radius: 16px; border: none; font-size: 12px; font-weight: bold;
-    -webkit-flex-shrink: 0; flex-shrink: 0; margin-left: 8px;
+    min-height: 44px; min-width: 78px; padding: 0 14px; border-radius: 22px; border: none; font-size: 14px; font-weight: bold;
+    -webkit-flex-shrink: 0; flex-shrink: 0; margin-left: 10px;
   }
-  .switch-btn.on { background: #16a34a; color: #ffffff; }
-  .switch-btn.off { background: #334155; color: #cbd5e1; }
+  .switch-btn.on { background: #0F766E; color: #FFFFFF; }
+  .switch-btn.off { background: #E0E9E6; color: #3B4D49; }
 
-  .preset-subtabs { display: -webkit-flex; display: flex; margin-bottom: 8px; }
+  .preset-subtabs { display: -webkit-flex; display: flex; margin-bottom: 10px; }
   .preset-subtab {
-    -webkit-flex: 1; flex: 1; padding: 6px; font-size: 12px; font-weight: bold;
-    border: 1px solid #334155; background: #080f1f; color: #94a3b8; border-radius: 7px;
+    -webkit-flex: 1; flex: 1; min-height: 44px; padding: 0 6px; font-size: 14px; font-weight: bold;
+    border: 1px solid #D0DDD8; background: #FFFFFF; color: #566864; border-radius: 10px;
   }
-  .preset-subtab:first-child { margin-right: 6px; }
-  .preset-subtab.active { background: #172554; border-color: #3b82f6; color: #eff6ff; }
+  .preset-subtab:first-child { margin-right: 8px; }
+  .preset-subtab.active { background: #DCF2EC; border-color: #0F766E; color: #0B5650; }
 
-  .preset-list { max-height: 155px; overflow-y: auto; margin-bottom: 9px; }
+  .preset-list { max-height: 170px; overflow-y: auto; margin-bottom: 10px; }
   .preset-item {
     display: -webkit-flex; display: flex;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
-    background: #080f1f; border: 1px solid #1e2d4a; border-radius: 9px;
-    padding: 8px 10px; margin-bottom: 6px;
+    background: #F6F9F8; border: 1px solid #D0DDD8; border-radius: 10px;
+    padding: 6px 6px 6px 12px; margin-bottom: 6px;
   }
-  .preset-item-name { font-size: 13px; font-weight: bold; color: #f1f5f9; }
-  .preset-item-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-  .preset-item-ops button {
-    border: none; border-radius: 6px; padding: 4px 8px; font-size: 11px; margin-left: 5px; font-weight: bold;
-  }
-  .btn-edit { background: #1e3a8a; color: #bfdbfe; }
-  .btn-del { background: #7f1d1d; color: #fecaca; }
+  .preset-item-name { font-size: 15px; font-weight: bold; color: #111C1A; }
+  .preset-item-sub { font-size: 12px; color: #566864; margin-top: 2px; }
+  .preset-item-ops { -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .preset-item-ops button { min-height: 44px; border: none; border-radius: 8px; padding: 0 12px; font-size: 13px; margin-left: 6px; font-weight: bold; }
+  .btn-edit { background: #E0E9E6; color: #111C1A; }
+  .btn-del { background: #FEE2E2; color: #881313; }
+  .preset-empty { text-align: center; color: #566864; font-size: 13px; padding: 14px 0; }
 
-  .preset-form {
-    background: #0a1426; border: 1px solid #233354; border-radius: 10px; padding: 10px; margin-bottom: 6px;
-  }
-  .preset-form-title { font-size: 12px; font-weight: bold; color: #93c5fd; margin-bottom: 8px; }
+  .preset-form { background: #F6F9F8; border: 1px solid #D0DDD8; border-radius: 12px; padding: 12px; margin-bottom: 6px; }
+  .preset-form-title { font-size: 14px; font-weight: bold; color: #111C1A; margin-bottom: 10px; }
   .preset-form-bar {
     display: -webkit-flex; display: flex;
-    -webkit-justify-content: space-between; justify-content: space-between;
+    -webkit-justify-content: flex-end; justify-content: flex-end;
     -webkit-align-items: center; align-items: center;
   }
+  .preset-reset-row { margin-top: 8px; text-align: left; }
   .btn-reset-default {
-    background: #1e293b; border: 1px solid #475569; color: #cbd5e1;
-    border-radius: 7px; padding: 6px 10px; font-size: 11px;
+    min-height: 44px; background: transparent; border: 1px solid #D0DDD8; color: #3B4D49;
+    border-radius: 10px; padding: 0 12px; font-size: 13px; font-weight: bold;
   }
+  .btn-reset-default.armed { border-color: #B91C1C; background: #FEE2E2; color: #881313; }
   .close-status-line {
-    font-size: 11px; color: #94a3b8; line-height: 1.6;
-    border-top: 1px solid #1e2d4a; padding-top: 8px; margin-top: 8px;
+    font-size: 13px; color: #566864; line-height: 1.6;
+    border-top: 1px solid #D0DDD8; padding-top: 8px; margin-top: 8px;
   }
   .settings-footer-actions {
     display: -webkit-flex; display: flex;
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
-    margin-top: 10px; padding-top: 10px; border-top: 1px solid #1e2d4a;
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid #D0DDD8;
   }
   .settings-footer-actions .m-btn { margin-left: 0; }
+  .m-btn.m-quiet-danger { background: transparent; color: #B91C1C; border: 1px solid #E05252; }
 </style>
 </head>
 <body>
@@ -625,35 +621,34 @@
     <div class="top-row">
       <div class="brand-wrap">
         <div class="brand-line">
-          <span class="brand-dot"></span>
           <span class="brand-title">门店效期计时器</span>
-          <span class="ver-tag">v1.1.1</span>
+          <span class="ver-tag" id="verTag">v1.2.0</span>
         </div>
         <div class="clock-text" id="clockText">加载中...</div>
       </div>
       <div class="top-right">
         <button class="top-btn ring" onclick="openRingModal()">铃声</button>
         <button class="top-btn setting" onclick="openSettingsModal('general')">设置</button>
-        <button class="top-btn" id="collapseBtn" onclick="collapsePanel()">收起</button>
+        <button class="top-btn subtle" id="collapseBtn" onclick="collapsePanel()">收起</button>
       </div>
     </div>
-    <div class="tabs">
-      <button id="tabExpiry" class="tab-btn active" onclick="switchTab('expiry')">效期倒计时<span id="badgeExpiry" class="tab-badge" style="display:none;">0</span></button>
-      <button id="tabBrew" class="tab-btn" onclick="switchTab('brew')">茶汤预制<span id="badgeBrew" class="tab-badge cyan" style="display:none;">0</span></button>
+    <div class="tabs" role="tablist">
+      <button id="tabExpiry" class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('expiry')">效期倒计时<span id="badgeExpiry" class="tab-badge" style="display:none;">0</span></button>
+      <button id="tabBrew" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('brew')">茶汤预制<span id="badgeBrew" class="tab-badge cyan" style="display:none;">0</span></button>
     </div>
   </div>
 
   <div class="sub-info-bar">
-    <span class="sub-pill" id="subInfoLeft">提前15分倒计时 · 最后5分强制处理</span>
+    <span class="sub-pill" id="subInfoLeft">提前15分提醒 · 剩5分锁屏</span>
     <div class="sub-tags">
       <span class="mini-chip lock" id="subVolTag">音量100%</span>
       <span class="mini-chip close" id="subCloseStatus" style="display:none;"></span>
     </div>
   </div>
 
-  <div class="alarm-banner" id="alarmBanner">
-    <span class="alarm-text" id="alarmText">提醒响铃中</span>
-    <button class="alarm-stop-btn" onclick="ackAlarm()">停止响铃 / 知道了</button>
+  <div class="alarm-banner" id="alarmBanner" role="alert">
+    <button type="button" class="alarm-text-btn" onclick="focusAlarmTab()"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="alarmText">提醒响铃中</span></button>
+    <button type="button" class="alarm-stop-btn" onclick="openAlarmDoneModal()">停止响铃</button>
   </div>
 
   <div class="toast-bar" id="toastBar"></div>
@@ -688,7 +683,6 @@
   <div class="closing-overlay" id="closingOverlay">
     <div class="closing-header">
       <div class="brand-line">
-        <span class="brand-dot"></span>
         <span class="brand-title">门店效期计时器</span>
         <span class="ver-tag">闭店模式</span>
       </div>
@@ -706,7 +700,7 @@
   </div>
 
   <!-- 闭店二次确认弹窗 -->
-  <div class="modal-mask top-z" id="closingConfirmModal">
+  <div class="modal-mask top-z" id="closingConfirmModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeClosingConfirm()">
     <div class="modal">
       <h3>二次确认：清空全部预制物料</h3>
       <div class="modal-note">请再次确认所有效期物料与预制茶汤均已处理完毕。点击确认后，将清空全部效期与茶汤记录，并恢复默认正常界面（今日不再重复弹出闭店界面）。</div>
@@ -717,8 +711,19 @@
     </div>
   </div>
 
+  <!-- 停止响铃 = 确认完成任务（关铃 + 结束对应倒计时） -->
+  <div class="modal-mask top-z" id="alarmDoneModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeAlarmDoneModal()">
+    <div class="modal">
+      <h3 id="alarmDoneTitle">停止响铃前，确认已完成</h3>
+      <div class="modal-note">确认后会关闭铃声，并结束下面对应的倒计时。还没处理好就点「返回」，铃声继续。</div>
+      <div id="alarmDoneList"></div>
+      <button class="task-all-btn" id="alarmDoneAllBtn" onclick="completeAllAlarmTasks()">全部已完成，停止响铃</button>
+      <button class="task-back-btn" onclick="closeAlarmDoneModal()">返回，暂不停止</button>
+    </div>
+  </div>
+
   <!-- 删除防误触确认弹窗 -->
-  <div class="modal-mask top-z" id="deleteConfirmModal">
+  <div class="modal-mask top-z" id="deleteConfirmModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeDeleteConfirm()">
     <div class="modal">
       <h3 id="delConfirmTitle">处理物料确认</h3>
       <div class="modal-note" id="delConfirmDesc">请选择本次移除原因，避免误触删除：</div>
@@ -731,7 +736,7 @@
   </div>
 
   <!-- 铃声设置弹窗 -->
-  <div class="modal-mask" id="ringModal">
+  <div class="modal-mask" id="ringModal" role="dialog" aria-modal="true" onclick="if(event.target===this)stopAndCloseRingModal()">
     <div class="modal">
       <h3>提醒铃声设置（无限循环强提醒）</h3>
       <div class="modal-note" id="ringModalNote">试听按当前音量播放一遍；闹钟触发时自动调至设定音量（默认 100%）并循环响铃，停止后恢复原音量。</div>
@@ -743,8 +748,8 @@
   </div>
 
   <!-- 系统设置弹窗 -->
-  <div class="modal-mask" id="settingsModal">
-    <div class="modal">
+  <div class="modal-mask" id="settingsModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeSettingsModal()">
+    <div class="modal tall">
       <h3>系统设置</h3>
       <div class="set-tabs">
         <button id="setTabGeneral" class="set-tab active" onclick="switchSettingsTab('general')">常规与音效</button>
@@ -756,7 +761,7 @@
       <div id="settingsPaneGeneral">
         <div class="setting-card">
           <div class="setting-head">
-            <span class="setting-title">闹钟提醒音量</span>
+            <label class="setting-title" for="alarmVolRange">闹钟提醒音量</label>
             <div class="setting-right">
               <span class="range-val" id="alarmVolVal">100%</span>
               <button class="mini-reset-btn" onclick="resetAlarmVol()">默认100%</button>
@@ -788,7 +793,7 @@
 
         <div class="setting-card">
           <div class="setting-head">
-            <span class="setting-title">悬浮球大小</span>
+            <label class="setting-title" for="ballScaleRange">悬浮球大小</label>
             <div class="setting-right">
               <span class="range-val" id="ballScaleVal">100%</span>
               <button class="mini-reset-btn" onclick="resetBallScale()">重置100%</button>
@@ -810,42 +815,42 @@
 
         <div class="preset-form">
           <div class="preset-form-title" id="presetFormTitle">新增效期快捷按钮</div>
-          <span class="field-label">按钮名称</span>
+          <label class="field-label" for="pEditName">按钮名称</label>
           <input type="text" id="pEditName" placeholder="如：珍珠 / 茉莉">
           <div id="pEditExpWrap">
-            <span class="field-label">归属分类（决定列表分区与背景色）</span>
+            <span class="field-label">归属分类（决定列表分区）</span>
             <div class="seg-row" style="margin-bottom:9px;">
-              <button id="pCatTeaBtn" class="seg-btn" onclick="selectPresetEditCat('tea')">茶汤类（青蓝置顶）</button>
-              <button id="pCatSolidBtn" class="seg-btn active solid" onclick="selectPresetEditCat('solid')">固体物料（紫罗兰）</button>
+              <button id="pCatTeaBtn" class="seg-btn" onclick="selectPresetEditCat('tea')">茶汤类（置顶）</button>
+              <button id="pCatSolidBtn" class="seg-btn active solid" onclick="selectPresetEditCat('solid')">固体物料</button>
             </div>
             <div class="input-pair">
               <div>
-                <span class="field-label">标称小时</span>
+                <label class="field-label" for="pEditExpH">保质小时</label>
                 <input type="number" id="pEditExpH" value="4" min="0">
               </div>
               <div>
-                <span class="field-label">标称分钟</span>
+                <label class="field-label" for="pEditExpM">保质分钟</label>
                 <input type="number" id="pEditExpM" value="0" min="0">
               </div>
             </div>
           </div>
           <div id="pEditBrewWrap" class="input-pair" style="display:none;">
             <div>
-              <span class="field-label">泡制分钟</span>
+              <label class="field-label" for="pEditBrewM">泡制分钟</label>
               <input type="number" id="pEditBrewM" value="8" min="1">
             </div>
             <div>
-              <span class="field-label">同步茶汤效期(小时,0不加)</span>
+              <label class="field-label" for="pEditBrewExpH">同步茶汤效期(小时,0不加)</label>
               <input type="number" id="pEditBrewExpH" value="4" min="0">
             </div>
           </div>
           <div class="preset-form-bar">
-            <button class="btn-reset-default" onclick="resetPresetsToDefault()">恢复默认预设</button>
-            <div>
-              <button class="m-btn m-cancel" id="pCancelEditBtn" style="display:none;padding:6px 10px;font-size:12px;" onclick="cancelEditPreset()">取消编辑</button>
-              <button class="m-btn m-ok" style="padding:6px 12px;font-size:12px;" id="pSaveBtn" onclick="savePresetForm()">添加按钮</button>
-            </div>
+            <button class="m-btn m-cancel" id="pCancelEditBtn" style="display:none;" onclick="cancelEditPreset()">取消编辑</button>
+            <button class="m-btn m-ok" id="pSaveBtn" onclick="savePresetForm()">添加按钮</button>
           </div>
+        </div>
+        <div class="preset-reset-row">
+          <button class="btn-reset-default" id="resetPresetBtn" onclick="resetPresetsToDefault()">恢复当前分类默认预设</button>
         </div>
       </div>
 
@@ -881,14 +886,14 @@
       </div>
 
       <div class="settings-footer-actions">
-        <button class="m-btn m-danger" onclick="openExitConfirm()">退出程序</button>
+        <button class="m-btn m-quiet-danger" onclick="openExitConfirm()">退出程序</button>
         <button class="m-btn m-cancel" onclick="closeSettingsModal()">完成</button>
       </div>
     </div>
   </div>
 
   <!-- 退出程序二次确认弹窗 -->
-  <div class="modal-mask top-z" id="exitConfirmModal">
+  <div class="modal-mask top-z" id="exitConfirmModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeExitConfirm()">
     <div class="modal">
       <h3>确认退出程序</h3>
       <div class="modal-note">确认退出 门店效期计时器？退出后将关闭悬浮球并停止所有倒计时与铃声提醒。</div>
@@ -900,16 +905,16 @@
   </div>
 
   <!-- 自定义效期弹窗（支持 按时长 / 按24h到期时刻 + 分类） -->
-  <div class="modal-mask" id="expiryModal">
-    <div class="modal">
+  <div class="modal-mask" id="expiryModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeModals()">
+    <div class="modal tall">
       <h3>添加自定义效期物料</h3>
-      <span class="field-label">物料名称</span>
+      <label class="field-label" for="expName">物料名称</label>
       <input type="text" id="expName" placeholder="如：茉莉 / 珍珠 / 生椰乳">
 
       <span class="field-label">归属分类</span>
       <div class="seg-row">
-        <button id="expCatTeaBtn" class="seg-btn" onclick="selectExpModalCategory('tea')">茶汤类（置顶 · 青蓝）</button>
-        <button id="expCatSolidBtn" class="seg-btn active solid" onclick="selectExpModalCategory('solid')">固体物料（紫罗兰）</button>
+        <button id="expCatTeaBtn" class="seg-btn" onclick="selectExpModalCategory('tea')">茶汤类（置顶）</button>
+        <button id="expCatSolidBtn" class="seg-btn active solid" onclick="selectExpModalCategory('solid')">固体物料</button>
       </div>
 
       <span class="field-label">到期设定方式</span>
@@ -940,11 +945,11 @@
       <div id="expModeDurPane" style="display:none;">
         <div class="input-pair">
           <div>
-            <span class="field-label">标称小时</span>
+            <label class="field-label" for="expHours">保质小时</label>
             <input type="number" id="expHours" value="4" min="0" oninput="updateExpModalPreview()">
           </div>
           <div>
-            <span class="field-label">标称分钟</span>
+            <label class="field-label" for="expMins">保质分钟</label>
             <input type="number" id="expMins" value="0" min="0" oninput="updateExpModalPreview()">
           </div>
         </div>
@@ -960,18 +965,18 @@
   </div>
 
   <!-- 自定义茶汤预制弹窗 -->
-  <div class="modal-mask" id="brewModal">
+  <div class="modal-mask" id="brewModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeModals()">
     <div class="modal">
       <h3>自定义茶汤预制</h3>
-      <span class="field-label">品名</span>
+      <label class="field-label" for="brewName">品名</label>
       <input type="text" id="brewName" placeholder="如：乌龙 / 四季春">
       <div class="input-pair">
         <div>
-          <span class="field-label">泡制倒计时（分钟）</span>
+          <label class="field-label" for="brewMins">泡制倒计时（分钟）</label>
           <input type="number" id="brewMins" value="10" min="1">
         </div>
         <div>
-          <span class="field-label">同步茶汤效期(小时,0不加)</span>
+          <label class="field-label" for="brewExpHours">同步茶汤效期(小时,0不加)</label>
           <input type="number" id="brewExpHours" value="4" min="0">
         </div>
       </div>
@@ -1044,13 +1049,22 @@
   var closeConfig = { enabled: false, time: '20:00' };
   var closeState = { active: false, confirmedDate: '', triggeredStartId: '', triggeredBootCount: -1 };
 
+  var ICON_X = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>';
+
   var isUltimatumLocked = false;
   var toastTimer = null;
   var undoTimer = null;
   var tickTimer = null;
-  var undoItem = null;
+  var undoEntries = [];
+  var undoPrefix = '';
   var undoCountdown = 0;
   var lastTickAt = 0;
+  var lastContentSig = '';
+  var lastUltSig = '';
+  var lastModalSig = '';
+  var lastQuickAddAt = {};
+  var presetResetArmed = false;
+  var presetResetTimer = null;
   var currentServiceStartId = '';
   var currentBootCount = 0;
   var startedFromBoot = false;
@@ -1384,7 +1398,7 @@
     isUltimatumLocked = locked;
     var btn = document.getElementById('collapseBtn');
     if (btn) {
-      btn.className = locked ? 'top-btn locked' : 'top-btn';
+      btn.className = locked ? 'top-btn locked' : 'top-btn subtle';
       btn.innerHTML = locked ? '锁定' : '收起';
     }
     if (window.AndroidBridge && window.AndroidBridge.setPanelLocked) {
@@ -1403,15 +1417,25 @@
   }
 
   function switchTab(tab) {
+    applyTabUi(tab);
+    render();
+  }
+
+  // 只切换标签外观与底部按钮，不触发 render（供计时循环内部调用，避免递归）
+  function applyTabUi(tab) {
+    tab = tab === 'brew' ? 'brew' : 'expiry';
     currentTab = tab;
-    document.getElementById('tabExpiry').className = tab === 'expiry' ? 'tab-btn active' : 'tab-btn';
-    document.getElementById('tabBrew').className = tab === 'brew' ? 'tab-btn active' : 'tab-btn';
+    var tabExp = document.getElementById('tabExpiry');
+    var tabBrew = document.getElementById('tabBrew');
+    tabExp.className = tab === 'expiry' ? 'tab-btn active' : 'tab-btn';
+    tabBrew.className = tab === 'brew' ? 'tab-btn active' : 'tab-btn';
+    tabExp.setAttribute('aria-selected', tab === 'expiry' ? 'true' : 'false');
+    tabBrew.setAttribute('aria-selected', tab === 'brew' ? 'true' : 'false');
     document.getElementById('footerExpiry').style.display = tab === 'expiry' ? 'block' : 'none';
     document.getElementById('footerBrew').style.display = tab === 'brew' ? 'block' : 'none';
     document.getElementById('subInfoLeft').innerHTML = tab === 'expiry'
-      ? '提前15分倒计时 · 最后5分强制处理'
-      : '茶汤预制：归零自动转为超时正计时';
-    render();
+      ? '提前15分提醒 · 剩5分锁屏'
+      : '归零自动转超时正计时';
   }
 
   function formatDurationShort(mins) {
@@ -1428,9 +1452,12 @@
       var ep = expPresets[i];
       var cls = ep.category === 'tea' ? 'quick-btn tea' : 'quick-btn';
       var showMins = ep.minutes > 15 ? (ep.minutes - 15) : ep.minutes;
+      var subLabel = ep.minutes > 15
+        ? (formatDurationShort(ep.minutes).replace(' ', '') + '→' + formatDurationShort(showMins).replace(' ', ''))
+        : ('倒计 ' + formatDurationShort(showMins));
       expHtml += '<button class="' + cls + '" onclick="clickExpPreset(' + i + ')">+ ' +
-        escapeHtml(ep.name) + '<span class="quick-sub">倒计 ' +
-        escapeHtml(formatDurationShort(showMins)) + '</span></button>';
+        escapeHtml(ep.name) + '<span class="quick-sub">' +
+        escapeHtml(subLabel) + '</span></button>';
     }
     expHtml += '<button class="quick-btn custom" onclick="openExpiryModal()">+ 自定义<span class="quick-sub">24h时刻 / 时长</span></button>';
     document.getElementById('expiryBtnRow').innerHTML = expHtml;
@@ -1441,7 +1468,7 @@
       var expText = bp.expiryMinutes > 0
         ? ('同步' + formatDurationShort(bp.expiryMinutes).replace(' ', ''))
         : '不同步效期';
-      brewHtml += '<button class="quick-btn tea" onclick="clickBrewPreset(' + j + ')">泡 ' +
+      brewHtml += '<button class="quick-btn brew" onclick="clickBrewPreset(' + j + ')">泡 ' +
         escapeHtml(bp.name) + '<span class="quick-sub">' + bp.brewMinutes + '分 · ' +
         escapeHtml(expText) + '</span></button>';
     }
@@ -1449,16 +1476,23 @@
     document.getElementById('brewBtnRow').innerHTML = brewHtml;
   }
 
+  function isQuickDebounced(key) {
+    var now = new Date().getTime();
+    if (lastQuickAddAt[key] && (now - lastQuickAddAt[key]) < 600) return true;
+    lastQuickAddAt[key] = now;
+    return false;
+  }
+
   function clickExpPreset(idx) {
     var p = expPresets[idx];
-    if (!p) return;
+    if (!p || isQuickDebounced('e_' + idx)) return;
     addExpiryByDuration(p.name, p.minutes, p.category || 'solid');
     showToast('已加入：' + p.name);
   }
 
   function clickBrewPreset(idx) {
     var p = brewPresets[idx];
-    if (!p) return;
+    if (!p || isQuickDebounced('b_' + idx)) return;
     startBrew(p.name, p.brewMinutes, p.expiryMinutes || 0);
   }
 
@@ -1479,6 +1513,10 @@
   }
 
   function previewRing(key) {
+    if (document.getElementById('alarmBanner').className.indexOf('show') !== -1) {
+      showToast('正在响铃，请先处理提醒再试听');
+      return;
+    }
     if (window.AndroidBridge && window.AndroidBridge.previewRingtone) {
       window.AndroidBridge.previewRingtone(key);
     }
@@ -1488,7 +1526,7 @@
     selectedRing = key;
     saveAll();
     renderRingList();
-    previewRing(key);
+    if (document.getElementById('alarmBanner').className.indexOf('show') === -1) previewRing(key);
     showToast('已切换并保存铃声');
   }
 
@@ -1502,7 +1540,7 @@
         '<div class="ring-ops">' +
           '<button class="btn-try" onclick="previewRing(\'' + r.key + '\')">试听</button>' +
           (isSel
-            ? '<button class="btn-used">使用中</button>'
+            ? '<span class="btn-used">使用中</span>'
             : '<button class="btn-use" onclick="selectRing(\'' + r.key + '\')">选用</button>') +
         '</div></div>';
     }
@@ -1588,6 +1626,7 @@
 
   function closeSettingsModal() {
     editingPresetIndex = -1;
+    disarmPresetReset();
     document.getElementById('settingsModal').className = 'modal-mask';
     renderQuickButtons();
     render();
@@ -1607,6 +1646,7 @@
   function switchPresetType(type) {
     currentPresetType = type;
     editingPresetIndex = -1;
+    disarmPresetReset();
     document.getElementById('pSubExp').className = type === 'expiry' ? 'preset-subtab active' : 'preset-subtab';
     document.getElementById('pSubBrew').className = type === 'brew' ? 'preset-subtab active' : 'preset-subtab';
     document.getElementById('pEditExpWrap').style.display = type === 'expiry' ? 'block' : 'none';
@@ -1635,7 +1675,7 @@
     var list = currentPresetType === 'expiry' ? expPresets : brewPresets;
     var html = '';
     if (list.length === 0) {
-      html = '<div style="text-align:center;color:#64748b;font-size:12px;padding:12px 0;">暂无快捷按钮，可在下方新增或恢复默认预设</div>';
+      html = '<div class="preset-empty">暂无快捷按钮，可在下方新增或恢复默认预设</div>';
     } else {
       for (var i = 0; i < list.length; i++) {
         var item = list[i];
@@ -1690,8 +1730,14 @@
     }
     if (currentPresetType === 'expiry') {
       var cat = presetEditCat === 'tea' ? 'tea' : 'solid';
-      var h = parseInt(document.getElementById('pEditExpH').value, 10) || 0;
-      var m = parseInt(document.getElementById('pEditExpM').value, 10) || 0;
+      var h = parseInt(document.getElementById('pEditExpH').value, 10);
+      var m = parseInt(document.getElementById('pEditExpM').value, 10);
+      if (isNaN(h)) h = 0;
+      if (isNaN(m)) m = 0;
+      if (h < 0 || m < 0) {
+        showToast('小时和分钟不能为负数');
+        return;
+      }
       var total = h * 60 + m;
       if (total <= 0) {
         showToast('效期时长必须大于 0');
@@ -1706,13 +1752,18 @@
         showToast('已新增效期快捷按钮');
       }
     } else {
-      var bm = parseInt(document.getElementById('pEditBrewM').value, 10) || 0;
-      var eh = parseInt(document.getElementById('pEditBrewExpH').value, 10) || 0;
+      var bm = parseInt(document.getElementById('pEditBrewM').value, 10);
+      var eh = parseInt(document.getElementById('pEditBrewExpH').value, 10);
+      if (isNaN(bm)) bm = 0;
+      if (isNaN(eh)) eh = 0;
       if (bm <= 0) {
         showToast('泡制分钟必须大于 0');
         return;
       }
-      if (eh < 0) eh = 0;
+      if (eh < 0) {
+        showToast('同步效期小时不能为负数');
+        return;
+      }
       var bObj = { name: name, brewMinutes: bm, expiryMinutes: eh * 60 };
       if (editingPresetIndex >= 0 && editingPresetIndex < brewPresets.length) {
         brewPresets[editingPresetIndex] = bObj;
@@ -1728,10 +1779,22 @@
     renderQuickButtons();
   }
 
+  function disarmPresetReset() {
+    presetResetArmed = false;
+    if (presetResetTimer) { clearTimeout(presetResetTimer); presetResetTimer = null; }
+    var btn = document.getElementById('resetPresetBtn');
+    if (btn) {
+      btn.className = 'btn-reset-default';
+      btn.innerHTML = '恢复当前分类默认预设';
+    }
+  }
+
   function deletePreset(idx) {
     if (currentPresetType === 'expiry') expPresets.splice(idx, 1);
     else brewPresets.splice(idx, 1);
     if (editingPresetIndex === idx) resetPresetFormInputs();
+    else if (editingPresetIndex > idx) editingPresetIndex--;
+    disarmPresetReset();
     saveAll();
     renderPresetManager();
     renderQuickButtons();
@@ -1739,13 +1802,25 @@
   }
 
   function resetPresetsToDefault() {
-    expPresets = cloneList(DEFAULT_EXP_PRESETS);
-    brewPresets = cloneList(DEFAULT_BREW_PRESETS);
+    var btn = document.getElementById('resetPresetBtn');
+    if (!presetResetArmed) {
+      presetResetArmed = true;
+      if (btn) {
+        btn.className = 'btn-reset-default armed';
+        btn.innerHTML = '再点一次确认恢复' + (currentPresetType === 'expiry' ? '效期' : '茶汤') + '默认';
+      }
+      if (presetResetTimer) clearTimeout(presetResetTimer);
+      presetResetTimer = setTimeout(disarmPresetReset, 4000);
+      return;
+    }
+    disarmPresetReset();
+    if (currentPresetType === 'expiry') expPresets = cloneList(DEFAULT_EXP_PRESETS);
+    else brewPresets = cloneList(DEFAULT_BREW_PRESETS);
     saveAll();
     resetPresetFormInputs();
     renderPresetManager();
     renderQuickButtons();
-    showToast('已恢复默认快捷按钮');
+    showToast('已恢复' + (currentPresetType === 'expiry' ? '效期' : '茶汤') + '默认快捷按钮');
   }
 
   function openExitConfirm() {
@@ -1831,8 +1906,8 @@
     var todayKey = getDateKey(new Date());
     expiryItems = [];
     brewItems = [];
-    undoItem = null;
     hideUndoBar();
+    closeAlarmDoneModal();
     ackAlarm();
     setNativePanelLocked(false);
     closeState.active = false;
@@ -1885,6 +1960,7 @@
       id: now + Math.floor(Math.random() * 100000),
       name: name,
       category: category === 'tea' ? 'tea' : 'solid',
+      createdAt: now,
       totalMs: effTotal,
       expireAt: expireAt,
       actionAt: actionAt,
@@ -1958,7 +2034,7 @@
     saveAll();
     if (removed) {
       if (allowUndo) {
-        showUndoBar(removed, tipPrefix);
+        showUndoBar([{ kind: 'expiry', item: removed }], tipPrefix);
       } else {
         showToast(tipPrefix + '：' + removed.name);
       }
@@ -1967,43 +2043,65 @@
     render();
   }
 
-  function showUndoBar(item, prefix) {
-    undoItem = item;
+  // 通用撤销条：entries = [{ kind: 'expiry' | 'brew', item }]
+  function showUndoBar(entries, prefix) {
+    if (!entries || entries.length === 0) return;
+    undoEntries = entries;
+    undoPrefix = prefix || '已移除';
     undoCountdown = 5;
     if (undoTimer) clearInterval(undoTimer);
-    updateUndoBarText(prefix || '已移除');
+    updateUndoBarText();
     document.getElementById('undoBar').className = 'undo-bar show';
-    var savedPrefix = prefix || '已移除';
     undoTimer = setInterval(function() {
       undoCountdown--;
       if (undoCountdown <= 0) {
         hideUndoBar();
       } else {
-        updateUndoBarText(savedPrefix);
+        updateUndoBarText();
       }
     }, 1000);
   }
 
-  function updateUndoBarText(prefix) {
-    if (!undoItem) return;
+  function updateUndoBarText() {
+    if (undoEntries.length === 0) return;
+    var what = undoEntries.length === 1
+      ? ('「' + escapeHtml(undoEntries[0].item.name) + '」')
+      : (' ' + undoEntries.length + ' 项');
     document.getElementById('undoText').innerHTML =
-      escapeHtml(prefix) + '「' + escapeHtml(undoItem.name) + '」(' + undoCountdown + 's)';
+      escapeHtml(undoPrefix) + what + '（' + undoCountdown + 's）';
   }
 
   function hideUndoBar() {
     if (undoTimer) { clearInterval(undoTimer); undoTimer = null; }
-    undoItem = null;
+    undoEntries = [];
     document.getElementById('undoBar').className = 'undo-bar';
   }
 
   function undoDeleteExpiry() {
-    if (!undoItem) return;
-    expiryItems.push(undoItem);
-    var restoredName = undoItem.name;
+    if (undoEntries.length === 0) return;
+    var restored = undoEntries;
+    var ringAgain = false;
+    var now = new Date().getTime();
+    for (var i = 0; i < restored.length; i++) {
+      var en = restored[i];
+      if (en.kind === 'brew') {
+        brewItems.push(en.item);
+        if (en.item.endAt <= now && en.item.alerted) { en.item.acked = false; ringAgain = true; }
+      } else {
+        expiryItems.push(en.item);
+        if (en.item.actionAt <= now && en.item.actionAlerted) { en.item.actionAcked = false; ringAgain = true; }
+      }
+    }
+    var label = restored.length === 1 ? ('「' + restored[0].item.name + '」') : (restored.length + ' 项');
     hideUndoBar();
     saveAll();
+    // 撤销 = 任务其实没完成：恢复响铃，避免被遗忘
+    if (ringAgain) {
+      var next = getNextUnackedAlarm(now);
+      if (next) triggerAlarm(next.msg);
+    }
     render();
-    showToast('已恢复「' + restoredName + '」');
+    showToast('已恢复' + label);
   }
 
   function startBrew(name, brewMinutes, expiryMinutes) {
@@ -2012,6 +2110,7 @@
     brewItems.push({
       id: now + Math.floor(Math.random() * 100000),
       name: name,
+      createdAt: now,
       totalMs: brewMs,
       endAt: now + brewMs,
       alerted: false,
@@ -2027,21 +2126,159 @@
     }
   }
 
+  // 泡制中点 × = 取消泡制（可撤销）；已泡好点「已捞出」走完成任务流程
   function removeBrew(id) {
     var next = [];
+    var removed = null;
     for (var i = 0; i < brewItems.length; i++) {
-      if (brewItems[i].id !== id) next.push(brewItems[i]);
+      if (brewItems[i].id === id && removed === null) removed = brewItems[i];
+      else next.push(brewItems[i]);
     }
     brewItems = next;
     saveAll();
+    if (removed) showUndoBar([{ kind: 'brew', item: removed }], '已取消泡制');
     checkAlarmBanner();
     render();
+  }
+
+  // ===================== 停止响铃 = 完成任务 =====================
+
+  // 当前需要人工确认完成的响铃任务（最终通牒由强制锁屏层单独处理）
+  function collectAlarmTasks(now) {
+    var tasks = [];
+    var i;
+    for (i = 0; i < brewItems.length; i++) {
+      var b = brewItems[i];
+      if (b.endAt <= now) {
+        tasks.push({ kind: 'brew', id: b.id, name: b.name, endAt: b.endAt,
+          desc: '茶汤已泡好 · 已超时 +' + formatOvertimeMS(now - b.endAt), action: '已捞出' });
+      }
+    }
+    tasks.sort(function(a, c) { return a.endAt - c.endAt; });
+    var expTasks = [];
+    for (i = 0; i < expiryItems.length; i++) {
+      var e = expiryItems[i];
+      if (e.actionAt <= now && (e.expireAt - now) > ULTIMATUM_MS) {
+        expTasks.push({ kind: 'expiry', id: e.id, name: e.name, endAt: e.expireAt,
+          desc: '已到处理时间 · 原到期 ' + formatHM(e.expireAt), action: '已处理' });
+      }
+    }
+    expTasks.sort(function(a, c) { return a.endAt - c.endAt; });
+    return tasks.concat(expTasks);
+  }
+
+  function isAlarmDoneModalOpen() {
+    return document.getElementById('alarmDoneModal').className.indexOf('show') !== -1;
+  }
+
+  function openAlarmDoneModal() {
+    var tasks = collectAlarmTasks(new Date().getTime());
+    if (tasks.length === 0) {
+      // 没有待完成任务（例如只剩最终通牒，已由锁屏层接管）
+      checkAlarmBanner();
+      return;
+    }
+    focusAlarmTab();
+    document.getElementById('alarmDoneModal').className = 'modal-mask top-z show';
+    renderAlarmDoneModal();
+  }
+
+  function closeAlarmDoneModal() {
+    lastModalSig = '';
+    document.getElementById('alarmDoneModal').className = 'modal-mask top-z';
+  }
+
+  function renderAlarmDoneModal() {
+    var now = new Date().getTime();
+    var tasks = collectAlarmTasks(now);
+    if (tasks.length === 0) {
+      closeAlarmDoneModal();
+      return;
+    }
+    var single = tasks.length === 1;
+    var sig = String(tasks.length);
+    for (var k = 0; k < tasks.length; k++) {
+      sig += '|' + tasks[k].kind + ':' + tasks[k].id;
+    }
+    if (sig === lastModalSig) {
+      // 原位更新超时/描述，绝不销毁正在按下的按钮
+      for (var p = 0; p < tasks.length; p++) {
+        var td = document.getElementById('td_' + tasks[p].kind + '_' + tasks[p].id);
+        if (td) td.innerHTML = escapeHtml(tasks[p].desc);
+      }
+      return;
+    }
+    lastModalSig = sig;
+    var html = '';
+    for (var i = 0; i < tasks.length; i++) {
+      var t = tasks[i];
+      html += '<div class="task-row' + (t.kind === 'brew' ? ' brew' : '') + '">' +
+        '<div class="task-main"><div class="task-name">' + escapeHtml(t.name) + '</div>' +
+        '<div class="task-desc" id="td_' + t.kind + '_' + t.id + '">' + escapeHtml(t.desc) + '</div></div>' +
+        (single ? '' : '<button class="task-btn' + (t.kind === 'brew' ? ' brew' : '') + '" onclick="completeAlarmTask(\'' + t.kind + '\',' + t.id + ')">' + t.action + '</button>') +
+      '</div>';
+    }
+    document.getElementById('alarmDoneList').innerHTML = html;
+    document.getElementById('alarmDoneTitle').innerHTML = single
+      ? ('「' + escapeHtml(tasks[0].name) + '」' + (tasks[0].kind === 'brew' ? '捞出了吗？' : '处理了吗？'))
+      : ('有 ' + tasks.length + ' 项待完成，请逐项确认');
+    var allBtn = document.getElementById('alarmDoneAllBtn');
+    if (single) {
+      allBtn.className = tasks[0].kind === 'brew' ? 'task-all-btn brew' : 'task-all-btn';
+      allBtn.innerHTML = tasks[0].action + '，停止响铃';
+    } else {
+      allBtn.className = 'task-all-btn secondary';
+      allBtn.innerHTML = '全部已完成，停止响铃';
+    }
+  }
+
+  function takeTaskItem(kind, id) {
+    var list = kind === 'brew' ? brewItems : expiryItems;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) {
+        return list.splice(i, 1)[0];
+      }
+    }
+    return null;
+  }
+
+  function finishTasks(entries) {
+    if (entries.length === 0) return;
+    saveAll();
+    showUndoBar(entries, '已完成');
+    checkAlarmBanner();
+    var next = getNextUnackedAlarm(new Date().getTime());
+    if (next && next.tab !== currentTab) applyTabUi(next.tab);
+    if (isAlarmDoneModalOpen()) renderAlarmDoneModal();
+    render();
+  }
+
+  function completeAlarmTask(kind, id) {
+    var item = takeTaskItem(kind, id);
+    finishTasks(item ? [{ kind: kind, item: item }] : []);
+  }
+
+  function completeAllAlarmTasks() {
+    var tasks = collectAlarmTasks(new Date().getTime());
+    var entries = [];
+    for (var i = 0; i < tasks.length; i++) {
+      var item = takeTaskItem(tasks[i].kind, tasks[i].id);
+      if (item) entries.push({ kind: tasks[i].kind, item: item });
+    }
+    closeAlarmDoneModal();
+    finishTasks(entries);
+  }
+
+  // 跳到当前响铃任务所在的标签页
+  function focusAlarmTab() {
+    var next = getNextUnackedAlarm(new Date().getTime());
+    if (next && next.tab !== currentTab) switchTab(next.tab);
   }
 
   // ===================== 闹钟响铃控制 =====================
 
   function triggerAlarm(msg) {
-    document.getElementById('alarmText').innerHTML = '🔔 ' + escapeHtml(msg);
+    document.getElementById('alarmText').innerHTML = escapeHtml(msg);
     document.getElementById('alarmBanner').className = 'alarm-banner show';
     if (window.AndroidBridge && window.AndroidBridge.playAlarm) {
       window.AndroidBridge.playAlarm(msg, selectedRing);
@@ -2069,38 +2306,48 @@
     }
   }
 
-  function getNextUnackedAlarmMessage(now) {
+  function formatActionAlarmMsg(item, now) {
+    var remOrig = item.expireAt - now;
+    if (remOrig <= 0) return item.name + ' 已到原始到期时刻，请立即处理';
+    var remMin = Math.max(1, Math.ceil(remOrig / 60000));
+    return item.name + ' 已到处理时间（距原到期剩 ' + remMin + ' 分）';
+  }
+
+  // 返回 { msg, tab }：当前最高优先级的未处理响铃及其所属标签页
+  function getNextUnackedAlarm(now) {
     for (var u = 0; u < expiryItems.length; u++) {
       var ui = expiryItems[u];
       if ((ui.expireAt - now) <= ULTIMATUM_MS) {
-        return ui.name + ' 最终通牒！距到期不足5分钟，请立即废弃处理！';
+        return { msg: ui.name + ' 最终通牒！距到期不足5分钟，请立即废弃处理！', tab: 'expiry' };
       }
     }
     for (var i = 0; i < brewItems.length; i++) {
       var b = brewItems[i];
       if (b.endAt <= now && b.alerted && !b.acked) {
-        return b.name + ' 茶汤已泡好，请及时处理！';
+        return { msg: b.name + ' 茶汤已泡好，请捞出', tab: 'brew' };
       }
     }
     for (var j = 0; j < expiryItems.length; j++) {
       var item = expiryItems[j];
       if (item.actionAt <= now && item.actionAlerted && !item.actionAcked) {
-        return item.name + ' 已到提前处理时间（距到期剩15分）！';
+        return { msg: formatActionAlarmMsg(item, now), tab: 'expiry' };
       }
     }
-    return '';
+    return null;
   }
 
   function checkAlarmBanner() {
     var now = new Date().getTime();
-    var nextMsg = getNextUnackedAlarmMessage(now);
+    var next = getNextUnackedAlarm(now);
+    var nextMsg = next ? next.msg : '';
     if (!nextMsg) {
+      closeAlarmDoneModal();
       document.getElementById('alarmBanner').className = 'alarm-banner';
       if (window.AndroidBridge && window.AndroidBridge.stopAlarm) {
         window.AndroidBridge.stopAlarm();
       }
     } else {
-      document.getElementById('alarmText').innerHTML = '🔔 ' + escapeHtml(nextMsg);
+      document.getElementById('alarmText').innerHTML = escapeHtml(nextMsg);
       document.getElementById('alarmBanner').className = 'alarm-banner show';
     }
   }
@@ -2162,8 +2409,14 @@
       totalMs = expireAt - now;
       extraDay = info.isTomorrow ? '（次日）' : '（今日）';
     } else {
-      var h = parseInt(document.getElementById('expHours').value, 10) || 0;
-      var m = parseInt(document.getElementById('expMins').value, 10) || 0;
+      var h = parseInt(document.getElementById('expHours').value, 10);
+      var m = parseInt(document.getElementById('expMins').value, 10);
+      if (isNaN(h)) h = 0;
+      if (isNaN(m)) m = 0;
+      if (h < 0 || m < 0) {
+        box.innerHTML = '小时和分钟不能为负数';
+        return;
+      }
       totalMs = (h * 60 + m) * 60000;
       expireAt = now + totalMs;
     }
@@ -2172,11 +2425,14 @@
       box.innerHTML = '请输入大于 0 的有效时长';
       return;
     }
-    var actionAt = totalMs > EARLY_OFFSET_MS ? (expireAt - EARLY_OFFSET_MS) : expireAt;
+    var useEarly = totalMs > EARLY_OFFSET_MS;
+    var actionAt = useEarly ? (expireAt - EARLY_OFFSET_MS) : expireAt;
     var actionRemain = Math.max(0, actionAt - now);
     var actionMins = Math.max(1, Math.round(actionRemain / 60000));
     box.innerHTML = '原始到期：<b>' + formatHM(expireAt) + extraDay + '</b><br>' +
-      '提前15分处理倒计时：<b>' + formatDurationShort(actionMins) + '</b>（' + formatHM(actionAt) + ' 响铃）';
+      (useEarly
+        ? ('提前15分处理倒计时：<b>' + formatDurationShort(actionMins) + '</b>（' + formatHM(actionAt) + ' 响铃）')
+        : ('总时长 ≤ 15 分钟，按 <b>' + formatDurationShort(actionMins) + '</b> 直接倒计时（' + formatHM(actionAt) + ' 响铃）'));
   }
 
   function openBrewModal() {
@@ -2203,8 +2459,14 @@
       closeModals();
       showToast('已加入 ' + name + '（原到期 ' + info.text + '）');
     } else {
-      var h = parseInt(document.getElementById('expHours').value, 10) || 0;
-      var m = parseInt(document.getElementById('expMins').value, 10) || 0;
+      var h = parseInt(document.getElementById('expHours').value, 10);
+      var m = parseInt(document.getElementById('expMins').value, 10);
+      if (isNaN(h)) h = 0;
+      if (isNaN(m)) m = 0;
+      if (h < 0 || m < 0) {
+        showToast('小时和分钟不能为负数');
+        return;
+      }
       var totalMins = h * 60 + m;
       if (totalMins <= 0) {
         showToast('请输入有效效期时长');
@@ -2270,11 +2532,25 @@
   function renderUltimatumOverlay(ultList, now) {
     var overlay = document.getElementById('ultimatumOverlay');
     if (ultList.length === 0) {
+      lastUltSig = '';
       overlay.className = 'ultimatum-overlay';
       setNativePanelLocked(false);
       return;
     }
     setNativePanelLocked(true);
+    var sig = String(ultList.length);
+    for (var k = 0; k < ultList.length; k++) sig += '|' + ultList[k].id;
+    if (sig === lastUltSig) {
+      for (var p = 0; p < ultList.length; p++) {
+        var uItem = ultList[p];
+        var remO = uItem.expireAt - now;
+        var uEl = document.getElementById('ult_t_' + uItem.id);
+        if (uEl) uEl.innerHTML = remO > 0 ? ('距到期仅剩 ' + formatMS(remO)) : '已到原始到期时刻！';
+      }
+      overlay.className = 'ultimatum-overlay show';
+      return;
+    }
+    lastUltSig = sig;
     var html = '';
     for (var i = 0; i < ultList.length; i++) {
       var item = ultList[i];
@@ -2284,7 +2560,7 @@
       html += '<div class="ult-card">' +
         '<div class="ult-card-top">' +
           '<span class="ult-name">' + escapeHtml(item.name) + '</span>' +
-          '<span class="ult-time">' + remText + '</span>' +
+          '<span class="ult-time" id="ult_t_' + item.id + '">' + remText + '</span>' +
         '</div>' +
         '<div class="ult-info">分类：' + catName + ' · 原始到期 ' + formatHM(item.expireAt) + '<br>严禁留存过期物料，请立即清理并点击下方确认！</div>' +
         '<button class="ult-btn" onclick="confirmUltimatumScrap(' + item.id + ')">确认已废弃处理</button>' +
@@ -2303,6 +2579,7 @@
 
     var newlyUltimatumName = '';
     var newlyActionName = '';
+    var newlyPreWarn = false;
     var shouldAutoOpen = false;
     var stateChanged = false;
 
@@ -2338,6 +2615,7 @@
         alertExpCount++;
         if (!item.preWarnPopped) {
           item.preWarnPopped = true;
+          newlyPreWarn = true;
           if (autoPopupEnabled) shouldAutoOpen = true;
           stateChanged = true;
         }
@@ -2347,18 +2625,10 @@
     var bExp = document.getElementById('badgeExpiry');
     if (alertExpCount > 0) {
       bExp.style.display = 'inline-block';
+      bExp.className = (hasUltimatum || hasActionDue) ? 'tab-badge' : 'tab-badge amber';
       bExp.innerHTML = String(alertExpCount);
     } else {
       bExp.style.display = 'none';
-    }
-
-    var brewCount = brewItems.length;
-    var bBrew = document.getElementById('badgeBrew');
-    if (brewCount > 0) {
-      bBrew.style.display = 'inline-block';
-      bBrew.innerHTML = String(brewCount);
-    } else {
-      bBrew.style.display = 'none';
     }
 
     var hasBrewReady = false;
@@ -2382,6 +2652,16 @@
       }
     }
 
+    var brewCount = brewItems.length;
+    var bBrew = document.getElementById('badgeBrew');
+    if (brewCount > 0) {
+      bBrew.style.display = 'inline-block';
+      bBrew.className = hasBrewReady ? 'tab-badge' : 'tab-badge cyan';
+      bBrew.innerHTML = String(brewCount);
+    } else {
+      bBrew.style.display = 'none';
+    }
+
     if (stateChanged) saveAll();
 
     // 最终通牒强制锁屏层
@@ -2392,12 +2672,38 @@
     if (newlyUltimatumName) {
       triggerAlarm(newlyUltimatumName + ' 最终通牒！距到期不足5分钟，请立即废弃处理！');
     } else if (newlyBrewReadyName) {
-      triggerAlarm(newlyBrewReadyName + ' 茶汤已泡好，请及时处理！');
+      triggerAlarm(newlyBrewReadyName + ' 茶汤已泡好，请捞出');
     } else if (newlyActionName) {
-      triggerAlarm(newlyActionName + ' 已到提前处理时间（距到期剩15分）！');
+      var actAlarm = getNextUnackedAlarm(now);
+      triggerAlarm(actAlarm ? actAlarm.msg : (newlyActionName + ' 已到处理时间'));
+    } else {
+      // 实时刷新横幅剩余分钟，避免横幅与卡片时间不一致
+      var liveAlarm = getNextUnackedAlarm(now);
+      if (liveAlarm && document.getElementById('alarmBanner').className.indexOf('show') !== -1) {
+        document.getElementById('alarmText').innerHTML = escapeHtml(liveAlarm.msg);
+      }
     }
 
+    // 弹窗与标签页联动：谁触发提醒，就自动切到谁的界面
+    var focusTab = '';
+    if (newlyUltimatumName) {
+      focusTab = 'expiry';
+    } else if (newlyBrewReadyName) {
+      focusTab = 'brew';
+    } else if (newlyActionName) {
+      focusTab = 'expiry';
+    } else if (newlyPreWarn) {
+      var ringing = getNextUnackedAlarm(now);
+      focusTab = ringing ? ringing.tab : 'expiry';
+    }
+    if (focusTab && focusTab !== currentTab) applyTabUi(focusTab);
+    if (isAlarmDoneModalOpen()) renderAlarmDoneModal();
+
     if (shouldAutoOpen && !hasUltimatum) {
+      // 自动弹窗时关闭非阻塞次级弹窗，避免遮住刚切换好的目标界面
+      closeModals();
+      document.getElementById('ringModal').className = 'modal-mask';
+      document.getElementById('settingsModal').className = 'modal-mask';
       requestOpenPanel();
     }
 
@@ -2417,61 +2723,87 @@
     }
   }
 
-  function buildExpiryCardHtml(item, now) {
+  function getExpiryBucket(item, now) {
+    var remOrig = item.expireAt - now;
+    var remAction = item.actionAt - now;
+    if (remOrig <= ULTIMATUM_MS) return 'ultimatum';
+    if (remAction <= 0) return 'action';
+    if (remAction <= PREWARN_MS) return 'prewarn';
+    return item.category === 'tea' ? 'tea' : 'solid';
+  }
+
+  function computeExpiryView(item, now) {
     var remOrig = item.expireAt - now;
     var remAction = item.actionAt - now;
     var totalAction = item.actionTotalMs || (225 * 60000);
-    var pct = remAction <= 0 ? 0 : Math.min(100, Math.max(0, Math.round((remAction / totalAction) * 100)));
+    var pct = remAction <= 0 ? 100 : Math.min(100, Math.max(0, Math.round((remAction / totalAction) * 100)));
+    var bucket = getExpiryBucket(item, now);
+    var countText = formatHMS(remAction);
+    var stripText = '';
+    if (bucket === 'ultimatum') {
+      countText = remOrig > 0 ? ('剩 ' + formatMS(remOrig)) : '已到时!';
+      stripText = '最终通牒 · 距到期不足 5 分钟，请立即废弃处理！';
+    } else if (bucket === 'action') {
+      var remToUltMin = Math.max(1, Math.ceil(((item.expireAt - ULTIMATUM_MS) - now) / 60000));
+      countText = '剩 ' + formatMS(remOrig);
+      stripText = '已到提前处理时间 · ' + remToUltMin + ' 分后强制锁屏';
+    }
+    return { bucket: bucket, pct: pct, countText: countText, stripText: stripText };
+  }
 
+  function countNameDuplicates(list) {
+    var map = {};
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i].name;
+      map[n] = (map[n] || 0) + 1;
+    }
+    return map;
+  }
+
+  function buildExpiryCardHtml(item, now, dupMap) {
+    var v = computeExpiryView(item, now);
     var isTea = item.category === 'tea';
     var cardCls = isTea ? 'cat-tea' : 'cat-solid';
     var fillCls = isTea ? 'tea' : 'solid';
     var badgeCls = isTea ? 'tea' : 'solid';
     var badgeText = isTea ? '茶汤' : '固体';
     var countCls = '';
-    var countText = formatHMS(remAction);
     var stripHtml = '';
 
-    if (remOrig <= ULTIMATUM_MS) {
-      cardCls = 'state-ultimatum';
-      fillCls = 'ultimatum';
-      badgeCls = 'ultimatum';
-      badgeText = '最终通牒';
-      countCls = 'ultimatum';
-      countText = remOrig > 0 ? ('剩 ' + formatMS(remOrig)) : '已到时!';
-      pct = 100;
-      stripHtml = '<div class="danger-strip ultimatum">最终通牒 · 距到期不足 5 分钟，请立即废弃处理！</div>';
-    } else if (remAction <= 0) {
-      cardCls = 'state-action';
-      fillCls = 'action';
-      badgeCls = 'action';
-      badgeText = '请立即处理';
-      countCls = 'action';
-      var remToUlt = Math.max(0, (item.expireAt - ULTIMATUM_MS) - now);
-      countText = '距通牒 ' + formatMS(remToUlt);
-      pct = 100;
-      stripHtml = '<div class="danger-strip">已到提前处理时间 · 距原始到期剩 ' + formatMS(remOrig) + '</div>';
-    } else if (remAction <= PREWARN_MS) {
-      cardCls = 'state-prewarn';
-      fillCls = 'prewarn';
-      badgeCls = 'prewarn';
-      badgeText = '即将处理';
-      countCls = 'prewarn';
+    if (v.bucket === 'ultimatum') {
+      cardCls = 'state-ultimatum'; fillCls = 'ultimatum'; badgeCls = 'ultimatum';
+      badgeText = '最终通牒'; countCls = 'ultimatum';
+      stripHtml = '<div class="danger-strip ultimatum" id="ds_' + item.id + '">' + v.stripText + '</div>';
+    } else if (v.bucket === 'action') {
+      cardCls = 'state-action'; fillCls = 'action'; badgeCls = 'action';
+      badgeText = '请立即处理'; countCls = 'action';
+      stripHtml = '<div class="danger-strip" id="ds_' + item.id + '">' + v.stripText + '</div>';
+    } else if (v.bucket === 'prewarn') {
+      cardCls = 'state-prewarn'; fillCls = 'prewarn'; badgeCls = 'prewarn';
+      badgeText = '即将处理'; countCls = 'prewarn';
     }
 
+    var batchHtml = (dupMap[item.name] > 1 && item.createdAt)
+      ? '<span class="batch-tag">' + formatHM(item.createdAt) + '制</span>'
+      : '';
     var subText = '需处理 ' + formatHM(item.actionAt) + ' · 原到期 ' + formatHM(item.expireAt);
 
+    var rightActionHtml = (v.bucket === 'action')
+      ? '<button class="done-btn" onclick="completeAlarmTask(\'expiry\',' + item.id + ')">已处理</button>'
+      : '<button class="del-btn" aria-label="处理 ' + escapeHtml(item.name) + '" onclick="askDeleteExpiry(' + item.id + ')">' + ICON_X + '</button>';
+
     return '<div class="card ' + cardCls + '">' +
-      '<div class="liquid-fill ' + fillCls + '" style="width:' + pct + '%;"></div>' +
+      '<div class="liquid-fill ' + fillCls + '" id="lf_' + item.id + '" style="width:' + v.pct + '%;"></div>' +
+      '<div class="liquid-bar ' + fillCls + '" id="lb_' + item.id + '" style="width:' + v.pct + '%;"></div>' +
       '<div class="card-inner">' +
         '<div class="card-main">' +
           '<div class="card-left">' +
-            '<div class="title-line"><span class="card-name">' + escapeHtml(item.name) + '</span><span class="badge ' + badgeCls + '">' + badgeText + '</span></div>' +
+            '<div class="title-line"><span class="card-name">' + escapeHtml(item.name) + '</span>' + batchHtml + '<span class="badge ' + badgeCls + '">' + badgeText + '</span></div>' +
             '<div class="sub-time">' + subText + '</div>' +
           '</div>' +
           '<div class="card-right">' +
-            '<span class="countdown-big ' + countCls + '">' + countText + '</span>' +
-            '<button class="del-btn" onclick="askDeleteExpiry(' + item.id + ')">×</button>' +
+            '<span class="countdown-big ' + countCls + '" id="cd_' + item.id + '">' + v.countText + '</span>' +
+            rightActionHtml +
           '</div>' +
         '</div>' +
         stripHtml +
@@ -2508,43 +2840,124 @@
 
     if (currentTab === 'expiry') {
       if (expiryItems.length === 0) {
-        listEl.innerHTML = '<div class="empty-tip">暂无在售效期物料<br>点击下方快捷按钮或「+ 自定义」按 24h 到期时刻快速录入<br>茶汤类将自动置顶分区展示</div>';
+        if (lastContentSig !== 'exp_empty') {
+          lastContentSig = 'exp_empty';
+          listEl.innerHTML = '<div class="empty-tip">' +
+            '<svg class="empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/><path d="M12 2v3"/></svg>' +
+            '<b>还没有在售物料</b>点下方快捷按钮开始计时，<br>或用「+ 自定义」按到期时刻录入。</div>';
+        }
         return;
       }
+      var urgentList = [];
       var teaList = [];
       var solidList = [];
       for (var i = 0; i < expiryItems.length; i++) {
-        if (expiryItems[i].category === 'tea') teaList.push(expiryItems[i]);
-        else solidList.push(expiryItems[i]);
+        var ei = expiryItems[i];
+        var eb = getExpiryBucket(ei, now);
+        if (eb === 'ultimatum' || eb === 'action') urgentList.push(ei);
+        else if (ei.category === 'tea') teaList.push(ei);
+        else solidList.push(ei);
       }
+      urgentList.sort(function(a, b) { return a.expireAt - b.expireAt; });
       teaList.sort(function(a, b) { return a.expireAt - b.expireAt; });
       solidList.sort(function(a, b) { return a.expireAt - b.expireAt; });
 
-      if (teaList.length > 0) {
+      var dupExp = countNameDuplicates(expiryItems);
+      var orderedExp = urgentList.concat(teaList).concat(solidList);
+      var expSig = 'exp:' + urgentList.length + ':' + teaList.length + ':' + solidList.length;
+      for (var k = 0; k < orderedExp.length; k++) {
+        var ok = orderedExp[k];
+        expSig += '|' + ok.id + ':' + getExpiryBucket(ok, now) + ':' + (dupExp[ok.name] > 1 ? '2' : '1');
+      }
+
+      if (expSig === lastContentSig) {
+        // 1Hz 原位更新倒计时与液位，保留按钮 DOM 不丢点击
+        for (var p = 0; p < orderedExp.length; p++) {
+          var pi = orderedExp[p];
+          var pv = computeExpiryView(pi, now);
+          var cdEl = document.getElementById('cd_' + pi.id);
+          if (cdEl) cdEl.innerHTML = pv.countText;
+          var lfEl = document.getElementById('lf_' + pi.id);
+          if (lfEl) lfEl.style.width = pv.pct + '%';
+          var lbEl = document.getElementById('lb_' + pi.id);
+          if (lbEl) lbEl.style.width = pv.pct + '%';
+          if (pv.stripText) {
+            var dsEl = document.getElementById('ds_' + pi.id);
+            if (dsEl) dsEl.innerHTML = pv.stripText;
+          }
+        }
+        return;
+      }
+      lastContentSig = expSig;
+
+      var hasSection = false;
+      if (urgentList.length > 0) {
         html += '<div class="group-header">' +
-          '<div class="group-left"><span class="group-dot tea"></span><span class="group-title tea">茶汤类（优先展示）</span></div>' +
+          '<div class="group-left"><span class="group-dot urgent"></span><span class="group-title urgent">需立即处理</span></div>' +
+          '<span class="group-count urgent">' + urgentList.length + ' 项</span>' +
+        '</div>';
+        for (var ui = 0; ui < urgentList.length; ui++) {
+          html += buildExpiryCardHtml(urgentList[ui], now, dupExp);
+        }
+        hasSection = true;
+      }
+
+      if (teaList.length > 0) {
+        html += '<div class="group-header' + (hasSection ? ' second' : '') + '">' +
+          '<div class="group-left"><span class="group-dot tea"></span><span class="group-title tea">茶汤类</span></div>' +
           '<span class="group-count tea">' + teaList.length + ' 项</span>' +
         '</div>';
         for (var ti = 0; ti < teaList.length; ti++) {
-          html += buildExpiryCardHtml(teaList[ti], now);
+          html += buildExpiryCardHtml(teaList[ti], now, dupExp);
         }
+        hasSection = true;
       }
 
       if (solidList.length > 0) {
-        html += '<div class="group-header' + (teaList.length > 0 ? ' second' : '') + '">' +
+        html += '<div class="group-header' + (hasSection ? ' second' : '') + '">' +
           '<div class="group-left"><span class="group-dot solid"></span><span class="group-title solid">固体 / 小料类</span></div>' +
           '<span class="group-count solid">' + solidList.length + ' 项</span>' +
         '</div>';
         for (var si = 0; si < solidList.length; si++) {
-          html += buildExpiryCardHtml(solidList[si], now);
+          html += buildExpiryCardHtml(solidList[si], now, dupExp);
         }
       }
     } else {
       brewItems.sort(function(a, b) { return a.endAt - b.endAt; });
       if (brewItems.length === 0) {
-        listEl.innerHTML = '<div class="empty-tip">当前没有正在泡制的茶汤<br>点击下方快捷按钮开始倒计时，并自动同步至茶汤效期区</div>';
+        if (lastContentSig !== 'brew_empty') {
+          lastContentSig = 'brew_empty';
+          listEl.innerHTML = '<div class="empty-tip">' +
+            '<svg class="empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3"/><path d="M10 2v3"/><path d="M14 2v3"/></svg>' +
+            '<b>没有正在泡的茶汤</b>点下方按钮开始泡制，<br>效期会自动同步到茶汤区。</div>';
+        }
         return;
       }
+      var dupBrew = countNameDuplicates(brewItems);
+      var brewSig = 'brew:' + brewItems.length;
+      for (var bk = 0; bk < brewItems.length; bk++) {
+        var bItem = brewItems[bk];
+        brewSig += '|' + bItem.id + ':' + (bItem.endAt <= now ? 'R' : 'B') + ':' + (dupBrew[bItem.name] > 1 ? '2' : '1');
+      }
+
+      if (brewSig === lastContentSig) {
+        for (var bp = 0; bp < brewItems.length; bp++) {
+          var bi = brewItems[bp];
+          var br = bi.endAt - now;
+          var bt = bi.totalMs || (8 * 60000);
+          var ready = br <= 0;
+          var pctB = ready ? 100 : Math.min(100, Math.max(0, Math.round(((bt - br) / bt) * 100)));
+          var bcd = document.getElementById('bcd_' + bi.id);
+          if (bcd) bcd.innerHTML = ready ? ('已超时 +' + formatOvertimeMS(-br)) : formatMS(br);
+          var blf = document.getElementById('blf_' + bi.id);
+          if (blf) blf.style.width = pctB + '%';
+          var blb = document.getElementById('blb_' + bi.id);
+          if (blb) blb.style.width = pctB + '%';
+        }
+        return;
+      }
+      lastContentSig = brewSig;
+
       for (var j = 0; j < brewItems.length; j++) {
         var b = brewItems[j];
         var bRemain = b.endAt - now;
@@ -2557,22 +2970,26 @@
         var bLabel = isReady ? '已泡好' : '泡制中';
         var overMs = isReady ? (-bRemain) : 0;
         var timeDisplay = isReady ? ('已超时 +' + formatOvertimeMS(overMs)) : formatMS(bRemain);
+        var bBatchHtml = (dupBrew[b.name] > 1 && b.createdAt)
+          ? '<span class="batch-tag">' + formatHM(b.createdAt) + '泡</span>'
+          : '';
 
         html += '<div class="card ' + bCardCls + '">' +
-          '<div class="liquid-fill ' + bFillCls + '" style="width:' + bPct + '%;"></div>' +
+          '<div class="liquid-fill ' + bFillCls + '" id="blf_' + b.id + '" style="width:' + bPct + '%;"></div>' +
+          '<div class="liquid-bar ' + bFillCls + '" id="blb_' + b.id + '" style="width:' + bPct + '%;"></div>' +
           '<div class="card-inner">' +
             '<div class="card-main">' +
               '<div class="card-left">' +
-                '<div class="title-line"><span class="card-name">' + escapeHtml(b.name) + '</span><span class="badge ' + bBadgeCls + '">' + bLabel + '</span></div>' +
+                '<div class="title-line"><span class="card-name">' + escapeHtml(b.name) + '</span>' + bBatchHtml + '<span class="badge ' + bBadgeCls + '">' + bLabel + '</span></div>' +
                 '<div class="sub-time' + (isReady ? ' warn-red' : '') + '">' +
-                  (isReady ? '泡制已超时 · 请及时处理' : ('预计 ' + formatHM(b.endAt) + ' 泡好')) +
+                  (isReady ? '已泡好 · 捞出后点「已捞出」' : ('预计 ' + formatHM(b.endAt) + ' 泡好')) +
                 '</div>' +
               '</div>' +
               '<div class="card-right">' +
-                '<span class="countdown-big ' + (isReady ? 'ready' : '') + '">' + timeDisplay + '</span>' +
+                '<span class="countdown-big ' + (isReady ? 'ready' : '') + '" id="bcd_' + b.id + '">' + timeDisplay + '</span>' +
                 (isReady
-                  ? '<button class="done-btn" onclick="removeBrew(' + b.id + ')">完成</button>'
-                  : '<button class="del-btn" onclick="removeBrew(' + b.id + ')">×</button>') +
+                  ? '<button class="done-btn brew" onclick="completeAlarmTask(\'brew\',' + b.id + ')">已捞出</button>'
+                  : '<button class="del-btn" aria-label="取消泡制 ' + escapeHtml(b.name) + '" onclick="removeBrew(' + b.id + ')">' + ICON_X + '</button>') +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -2582,6 +2999,18 @@
 
     listEl.innerHTML = html;
   }
+
+  document.addEventListener('keydown', function(ev) {
+    if ((ev.key === 'Escape' || ev.keyCode === 27) && !isUltimatumLocked) {
+      closeClosingConfirm();
+      closeExitConfirm();
+      closeDeleteConfirm();
+      closeAlarmDoneModal();
+      closeModals();
+      stopAndCloseRingModal();
+      if (document.getElementById('settingsModal').className.indexOf('show') !== -1) closeSettingsModal();
+    }
+  });
 
   function tick(force) {
     var now = new Date().getTime();
@@ -2595,6 +3024,9 @@
   };
 
   window.onPanelShown = function() {
+    // 打开面板时若有响铃，直接落到对应标签页
+    var next = getNextUnackedAlarm(new Date().getTime());
+    if (next && next.tab !== currentTab) applyTabUi(next.tab);
     tick(true);
   };
 
@@ -2606,6 +3038,11 @@
 
   // 初始化入口
   loadAll();
+  try {
+    if (window.AndroidBridge && window.AndroidBridge.getAppVersion) {
+      document.getElementById('verTag').innerHTML = 'v' + escapeHtml(window.AndroidBridge.getAppVersion());
+    }
+  } catch (e) {}
   readBridgeStartupInfo();
   renderGeneralSettingsUi();
   syncNativeSettings();
