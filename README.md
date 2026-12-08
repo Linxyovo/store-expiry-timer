@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.1.0-1D4ED8?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v1.1.1-1D4ED8?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/Android-5.1.1%2B%20(API%2021)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 5.1.1+" />
   <img src="https://img.shields.io/badge/Target-RK3288%20POS-475569?style=flat-square" alt="RK3288 POS" />
   <img src="https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square" alt="License" />
@@ -40,7 +40,7 @@
 ### 2. 分区液位倒计时、24h 时刻录入与三级强制提醒
 - **茶汤 / 固体严格分区**：效期列表按「茶汤类（青蓝置顶）」与「固体 / 小料类（紫罗兰随后）」严格分区，并按到期时间升序排列。
 - **整卡液位式倒计时**：暗色渐层主题搭配三层防遮挡整卡液位递减进度条，实时显示 `HH:MM:SS` 秒级倒计时与到期时刻，文字始终清晰锐利。
-- **24 小时制到期时刻 & 时长双模式录入**：自定义效期支持「按到期时刻（24h）」与「按效期时长」双模式，提供快捷分钟点选（`:00`～`:50`、`-5/+5分`）、跨日自动换算与倒计时实时预览。
+- **24 小时制到期时刻 & 时长双模式录入**：自定义效期支持「按到期时刻（24h）」与「按效期时长」双模式，采用「小时（`00`–`23`）/ 分钟（`00`–`59`）」双栏可滚动列表点选（打开自动定位当前时刻，彻底摒弃悬浮窗原生 `<select>` 兼容隐患），支持跨日自动换算与倒计时实时预览。
 - **15 / 10 / 5 分钟三级递进守护**：
   - **提前 15 分钟统一倒数**：标称时长 > 15 分钟的物料统一从 `-15 分钟` 开始倒计时。
   - **提前 10 分钟自动弹窗**：距处理剩 10 分钟卡片变橙黄，并支持自动展开面板提醒。
@@ -76,7 +76,7 @@
 
 | 项目 | 规格 |
 | :--- | :--- |
-| **当前最新版本** | `v1.1.0`（`versionCode 13`，包名 `com.expiry.app`） |
+| **当前最新版本** | `v1.1.1`（`versionCode 14`，包名 `com.expiry.app`） |
 | **最低系统版本** | Android 5.0（`minSdk 21` / `targetSdk 28`），重点适配 Android 5.1.1（API 22） |
 | **目标适配硬件** | RK3288 通用单屏 POS 机（同时兼容常规 Android 手机） |
 | **签名与前端兼容** | V1 + V2 双签名；内嵌网页采用纯 ES5 + Flex 布局 |
@@ -87,7 +87,7 @@
 ## 下载与安装
 
 ### 获取安装包
-- **方式一（推荐）**：前往本仓库右侧 [Releases](https://github.com/Linxyovo/store-expiry-timer/releases) 页面直接下载最新版本的 `Store-Expiry-Timer-v1.1.0.apk`。
+- **方式一（推荐）**：前往本仓库右侧 [Releases](https://github.com/Linxyovo/store-expiry-timer/releases) 页面直接下载最新版本的 `Store-Expiry-Timer-v1.1.1.apk`。
 - **方式二（云端构建产物）**：前往顶部 [Actions](https://github.com/Linxyovo/store-expiry-timer/actions) 页面，点开最新一次绿勾的 `Build Android APK` 记录，在底部 **Artifacts** 下载并解压。
 
 ### 安装到 RK3288 单屏机
@@ -95,7 +95,7 @@
 
 1. **U 盘拷贝（推荐）**：将 APK 拷入 U 盘插入设备 USB 口，打开系统自带的「资源管理器 / 文件管理」找到 APK 点击安装。
 2. **局域网 HTTP 传输**：手机与单屏机连接同一 Wi-Fi，使用支持局域网共享的 App 开启本地 `http://` 服务，在设备浏览器输入局域网 IP 下载后从文件管理器安装。
-3. **首次启动与覆盖升级**：`v1.1.0` 保持原包名 `com.expiry.app`，支持从旧版本直接覆盖安装；点击桌面 **门店效期计时器** 图标启动，Android 6.0+ 设备按提示开启「显示在其他应用上层」权限即可（Android 5.1.1 默认直接弹出悬浮球）。
+3. **首次启动与覆盖升级**：`v1.1.1` 保持原包名 `com.expiry.app`，支持从旧版本直接覆盖安装；点击桌面 **门店效期计时器** 图标启动，Android 6.0+ 设备按提示开启「显示在其他应用上层」权限即可（Android 5.1.1 默认直接弹出悬浮球）。
 
 ---
 
@@ -103,7 +103,7 @@
 
 - **设备提示「解析包时出现问题」**：请确认安装的是 `v1.0.0` 及以上版本（开启了 V1+V2 双签名且 `minSdk 21`），不要误装早期 `minSdk 23` 测试包。
 - **浏览器下载列表点不开 APK**：这是 Android 5.1.1 浏览器通病，直接改从系统自带的「文件管理 / 资源管理器」进入 `Download` 文件夹点击安装即可。
-- **点击响铃没有声音或音量太小**：请确认设备未处于物理静音状态且扬声器正常；`v1.1.0` 触发正式提醒时默认会将媒体音量拉至 **100%**，可在设置内调整 `50%`～`100%` 并开启「锁定音量键」防误触。
+- **点击响铃没有声音或音量太小**：请确认设备未处于物理静音状态且扬声器正常；`v1.1.0+` 触发正式提醒时默认会将媒体音量拉至 **100%**，可在设置内调整 `50%`～`100%` 并开启「锁定音量键」防误触。
 
 ---
 

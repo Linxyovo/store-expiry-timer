@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.expiry.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.expiry.app"
+        minSdk 21
+        targetSdk 28
+        versionCode 14
+        versionName "1.1.1"
+    }
+
+    signingConfigs {
+        debug {
+            // Android 5.1.1 (API 22) 只认 V1 签名，必须显式开启 V1 + V2 双签名
+            enableV1Signing true
+            enableV2Signing true
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    androidResources {
+        // 音频不压缩，保证 AssetManager.openFd() 可直接读取
+        noCompress 'mp3', 'wav', 'ogg'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

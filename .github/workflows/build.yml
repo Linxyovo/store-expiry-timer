@@ -12,10 +12,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Unzip v1.1.1 source
+      - name: Read app version
+        id: meta
         run: |
-          rm -rf app settings.gradle build.gradle
-          unzip -o store-expiry-timer-v1.1.1-src.zip -x ".github/*"
+          VERSION=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle)
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -34,5 +35,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Store-Expiry-Timer-v1.1.1-apk
+          name: Store-Expiry-Timer-v${{ steps.meta.outputs.version }}-apk
           path: app/build/outputs/apk/debug/app-debug.apk

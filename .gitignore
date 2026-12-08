@@ -1,0 +1,19 @@
+﻿# Android / Gradle build outputs
+.gradle/
+build/
+app/build/
+captures/
+local.properties
+*.apk
+*.ap_
+*.aab
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local-only scratch / raw assets
+_local_staging/
+_assets_raw/
