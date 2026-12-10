@@ -91,20 +91,19 @@
   .tab-badge.cyan { background: #0369A1; }
   .tab-badge.amber { background: #D97706; }
 
-  /* 副状态条 */
+  /* 副状态条（仅实时系统状态） */
   .sub-info-bar {
     display: -webkit-flex; display: flex;
     -webkit-flex-wrap: wrap; flex-wrap: wrap;
-    -webkit-justify-content: space-between; justify-content: space-between;
+    -webkit-justify-content: flex-start; justify-content: flex-start;
     -webkit-align-items: center; align-items: center;
-    padding: 6px 12px; border-top: 1px solid #D0DDD8; border-bottom: 1px solid #D0DDD8;
+    padding: 5px 12px; border-top: 1px solid #D0DDD8; border-bottom: 1px solid #D0DDD8;
     font-size: 12px; color: #566864; background: #EDF2F0;
     -webkit-flex-shrink: 0; flex-shrink: 0;
   }
-  .sub-pill { color: #3B4D49; margin-right: 6px; }
   .sub-tags { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .mini-chip {
-    font-size: 12px; padding: 2px 7px; border-radius: 6px; margin-left: 5px;
+    font-size: 12px; padding: 2px 8px; border-radius: 6px; margin-right: 6px;
     background: #E0E9E6; color: #3B4D49; font-weight: bold; white-space: nowrap;
   }
   .mini-chip.lock { background: #DCF2EC; color: #0B5650; }
@@ -146,11 +145,11 @@
     -webkit-overflow-scrolling: touch;
   }
   .empty-tip {
-    text-align: center; color: #566864; font-size: 14px; margin-top: 44px;
-    line-height: 1.75; padding: 0 20px;
+    text-align: center; color: #566864; font-size: 14px; margin-top: 64px;
+    line-height: 1.5; padding: 0 20px;
   }
-  .empty-ico { display: block; width: 42px; height: 42px; margin: 0 auto 12px; color: #8CA59D; }
-  .empty-tip b { display: block; color: #111C1A; font-size: 16px; margin-bottom: 6px; }
+  .empty-ico { display: block; width: 40px; height: 40px; margin: 0 auto 10px; color: #8CA59D; }
+  .empty-tip b { display: block; color: #3B4D49; font-size: 15px; font-weight: bold; }
 
   /* 分区标题 */
   .group-header {
@@ -293,7 +292,12 @@
   }
   .quick-btn.tea { background: #DCF2EC; border-color: #B0D9CE; color: #0B5650; }
   .quick-btn.brew { background: #DFF0FA; border-color: #B0D4EA; color: #074E75; }
-  .quick-btn.custom { background: #FFFFFF; border: 1px dashed #9EB3AC; color: #3B4D49; }
+  .quick-btn.custom {
+    background: #FFFFFF; border: 1px dashed #9EB3AC; color: #3B4D49;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+  }
   .quick-sub { display: block; font-size: 12px; font-weight: normal; color: #566864; margin-top: 2px; }
   .quick-btn.tea .quick-sub { color: #0B5650; }
   .quick-btn.brew .quick-sub { color: #074E75; }
@@ -359,13 +363,9 @@
     -webkit-align-items: center; align-items: center;
     text-align: center;
   }
-  .closing-badge {
-    display: inline-block; padding: 4px 12px; border-radius: 6px;
-    background: #FEF3C7; color: #78350F; font-size: 13px; font-weight: bold; margin-bottom: 14px;
-  }
   .closing-title { font-size: 28px; font-weight: bold; color: #111C1A; margin-bottom: 6px; }
   .closing-clock { font-size: 22px; color: #0F766E; margin-bottom: 18px; font-weight: bold; }
-  .closing-desc { font-size: 14px; color: #3B4D49; line-height: 1.7; margin-bottom: 18px; max-width: 300px; }
+  .closing-desc { font-size: 14px; color: #3B4D49; line-height: 1.65; margin-bottom: 18px; max-width: 300px; }
   .closing-summary {
     width: 100%; max-width: 300px; background: #FFFFFF; border: 1px solid #D0DDD8;
     border-radius: 12px; padding: 12px 14px; margin-bottom: 22px;
@@ -376,7 +376,6 @@
     width: 100%; max-width: 300px; min-height: 52px; border-radius: 12px; border: none;
     background: #0F766E; color: #FFFFFF; font-size: 17px; font-weight: bold;
   }
-  .closing-foot-tip { font-size: 12px; color: #566864; margin-top: 16px; line-height: 1.6; max-width: 300px; }
 
   /* 弹窗通用 */
   .modal-mask {
@@ -501,11 +500,10 @@
     -webkit-justify-content: space-between; justify-content: space-between;
     -webkit-align-items: center; align-items: center;
     background: #F6F9F8; border: 1px solid #D0DDD8; border-radius: 12px;
-    padding: 10px 10px 10px 12px; margin-bottom: 8px;
+    padding: 8px 10px 8px 14px; margin-bottom: 8px;
   }
   .ring-row.selected { border-color: #0F766E; background: #DCF2EC; }
   .ring-name { font-size: 15px; font-weight: bold; color: #111C1A; }
-  .ring-desc { font-size: 12px; color: #566864; margin-top: 2px; }
   .ring-ops { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-shrink: 0; flex-shrink: 0; }
   .ring-ops button { min-height: 44px; border: none; border-radius: 8px; padding: 0 12px; font-size: 14px; margin-left: 6px; font-weight: bold; }
   .btn-try { background: #E0E9E6; color: #111C1A; }
@@ -525,7 +523,7 @@
 
   .setting-card {
     background: #F6F9F8; border: 1px solid #D0DDD8; border-radius: 12px;
-    padding: 12px; margin-bottom: 10px;
+    padding: 10px 12px; margin-bottom: 8px;
   }
   .setting-head {
     display: -webkit-flex; display: flex;
@@ -534,7 +532,6 @@
     margin-bottom: 6px;
   }
   .setting-title { font-size: 15px; font-weight: bold; color: #111C1A; }
-  .setting-desc { font-size: 13px; color: #566864; line-height: 1.5; margin-top: 3px; }
   .setting-right { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .range-val { font-size: 15px; font-weight: bold; color: #0B5650; margin-right: 8px; }
   .mini-reset-btn {
@@ -622,9 +619,9 @@
       <div class="brand-wrap">
         <div class="brand-line">
           <span class="brand-title">门店效期计时器</span>
-          <span class="ver-tag" id="verTag">v1.2.0</span>
+          <span class="ver-tag" id="verTag">v1.2.1</span>
         </div>
-        <div class="clock-text" id="clockText">加载中...</div>
+        <div class="clock-text" id="clockText">--:--:--</div>
       </div>
       <div class="top-right">
         <button class="top-btn ring" onclick="openRingModal()">铃声</button>
@@ -639,7 +636,6 @@
   </div>
 
   <div class="sub-info-bar">
-    <span class="sub-pill" id="subInfoLeft">提前15分提醒 · 剩5分锁屏</span>
     <div class="sub-tags">
       <span class="mini-chip lock" id="subVolTag">音量100%</span>
       <span class="mini-chip close" id="subCloseStatus" style="display:none;"></span>
@@ -689,21 +685,19 @@
       <button class="top-btn" onclick="collapsePanel()">收起</button>
     </div>
     <div class="closing-body">
-      <div class="closing-badge">今日已达闭店时间</div>
       <div class="closing-title">门店已闭店</div>
       <div class="closing-clock" id="closingClock">--:--:--</div>
-      <div class="closing-desc">所有物料计时与闹钟响铃已自动停止。请核对全部预制物料并及时清理。</div>
-      <div class="closing-summary" id="closingSummary">当前待清空记录：效期 0 项 · 茶汤 0 项</div>
+      <div class="closing-desc">计时与响铃已停止，请清理全部预制物料</div>
+      <div class="closing-summary" id="closingSummary">待清空：效期 0 项 · 茶汤 0 项</div>
       <button class="closing-action-btn" onclick="openClosingConfirm()">全部预制物料已处理</button>
-      <div class="closing-foot-tip">提示：设备开机重启或次日 18:00 前也将自动恢复默认正常界面</div>
     </div>
   </div>
 
   <!-- 闭店二次确认弹窗 -->
   <div class="modal-mask top-z" id="closingConfirmModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeClosingConfirm()">
     <div class="modal">
-      <h3>二次确认：清空全部预制物料</h3>
-      <div class="modal-note">请再次确认所有效期物料与预制茶汤均已处理完毕。点击确认后，将清空全部效期与茶汤记录，并恢复默认正常界面（今日不再重复弹出闭店界面）。</div>
+      <h3>确认清空全部预制物料</h3>
+      <div class="modal-note">确认所有效期物料与预制茶汤均已处理？确认后将清空全部记录并恢复正常界面。</div>
       <div class="modal-actions">
         <button class="m-btn m-cancel" onclick="closeClosingConfirm()">取消</button>
         <button class="m-btn m-danger" onclick="confirmAllScrapped()">确认全部已处理</button>
@@ -714,8 +708,7 @@
   <!-- 停止响铃 = 确认完成任务（关铃 + 结束对应倒计时） -->
   <div class="modal-mask top-z" id="alarmDoneModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeAlarmDoneModal()">
     <div class="modal">
-      <h3 id="alarmDoneTitle">停止响铃前，确认已完成</h3>
-      <div class="modal-note">确认后会关闭铃声，并结束下面对应的倒计时。还没处理好就点「返回」，铃声继续。</div>
+      <h3 id="alarmDoneTitle">确认已完成</h3>
       <div id="alarmDoneList"></div>
       <button class="task-all-btn" id="alarmDoneAllBtn" onclick="completeAllAlarmTasks()">全部已完成，停止响铃</button>
       <button class="task-back-btn" onclick="closeAlarmDoneModal()">返回，暂不停止</button>
@@ -725,11 +718,11 @@
   <!-- 删除防误触确认弹窗 -->
   <div class="modal-mask top-z" id="deleteConfirmModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeDeleteConfirm()">
     <div class="modal">
-      <h3 id="delConfirmTitle">处理物料确认</h3>
-      <div class="modal-note" id="delConfirmDesc">请选择本次移除原因，避免误触删除：</div>
+      <h3 id="delConfirmTitle">处理物料</h3>
+      <div class="modal-note" id="delConfirmDesc"></div>
       <div class="del-choice-stack">
-        <button class="del-choice-btn usedup" onclick="confirmDeleteChoice('usedup')">物料已用尽（正常售罄）</button>
-        <button class="del-choice-btn remove" onclick="confirmDeleteChoice('delete')">确认删除（误建 / 废弃）</button>
+        <button class="del-choice-btn usedup" onclick="confirmDeleteChoice('usedup')">物料已用尽</button>
+        <button class="del-choice-btn remove" onclick="confirmDeleteChoice('delete')">确认废弃 / 删除</button>
         <button class="del-choice-btn cancel" onclick="closeDeleteConfirm()">取消</button>
       </div>
     </div>
@@ -738,8 +731,7 @@
   <!-- 铃声设置弹窗 -->
   <div class="modal-mask" id="ringModal" role="dialog" aria-modal="true" onclick="if(event.target===this)stopAndCloseRingModal()">
     <div class="modal">
-      <h3>提醒铃声设置（无限循环强提醒）</h3>
-      <div class="modal-note" id="ringModalNote">试听按当前音量播放一遍；闹钟触发时自动调至设定音量（默认 100%）并循环响铃，停止后恢复原音量。</div>
+      <h3>提醒铃声</h3>
       <div id="ringList"></div>
       <div class="modal-actions">
         <button class="m-btn m-cancel" onclick="stopAndCloseRingModal()">关闭</button>
@@ -761,32 +753,26 @@
       <div id="settingsPaneGeneral">
         <div class="setting-card">
           <div class="setting-head">
-            <label class="setting-title" for="alarmVolRange">闹钟提醒音量</label>
+            <label class="setting-title" for="alarmVolRange">提醒音量</label>
             <div class="setting-right">
               <span class="range-val" id="alarmVolVal">100%</span>
-              <button class="mini-reset-btn" onclick="resetAlarmVol()">默认100%</button>
+              <button class="mini-reset-btn" onclick="resetAlarmVol()">重置</button>
             </div>
           </div>
           <input type="range" id="alarmVolRange" class="range-input" min="50" max="100" step="5" value="100" oninput="onAlarmVolChange(this.value)" onchange="onAlarmVolChange(this.value)">
-          <div class="range-ticks"><span>50%</span><span>75%</span><span>100% 最响</span></div>
+          <div class="range-ticks"><span>50%</span><span>75%</span><span>100%</span></div>
         </div>
 
         <div class="setting-card">
           <div class="switch-row">
-            <div>
-              <div class="setting-title">锁定音量键（防误触）</div>
-              <div class="setting-desc">防止无意碰到机身音量减键导致听不见提醒</div>
-            </div>
+            <div class="setting-title">锁定物理音量键</div>
             <button id="volLockBtn" class="switch-btn on" onclick="toggleVolumeLock()">已开启</button>
           </div>
         </div>
 
         <div class="setting-card">
           <div class="switch-row">
-            <div>
-              <div class="setting-title">提前 10 分 / 响铃自动弹窗</div>
-              <div class="setting-desc">距处理剩 10 分及响铃时自动展开面板；最后 5 分始终强制弹窗</div>
-            </div>
+            <div class="setting-title">提前10分 / 响铃自动弹窗</div>
             <button id="autoPopBtn" class="switch-btn on" onclick="toggleAutoPopup()">已开启</button>
           </div>
         </div>
@@ -796,31 +782,31 @@
             <label class="setting-title" for="ballScaleRange">悬浮球大小</label>
             <div class="setting-right">
               <span class="range-val" id="ballScaleVal">100%</span>
-              <button class="mini-reset-btn" onclick="resetBallScale()">重置100%</button>
+              <button class="mini-reset-btn" onclick="resetBallScale()">重置</button>
             </div>
           </div>
           <input type="range" id="ballScaleRange" class="range-input" min="70" max="150" step="5" value="100" oninput="onBallScaleChange(this.value)" onchange="onBallScaleChange(this.value)">
-          <div class="range-ticks"><span>70% 小</span><span>100% 默认</span><span>150% 大</span></div>
+          <div class="range-ticks"><span>70%</span><span>100%</span><span>150%</span></div>
         </div>
       </div>
 
       <!-- 子页2：快捷按钮编辑 -->
       <div id="settingsPanePresets" style="display:none;">
         <div class="preset-subtabs">
-          <button id="pSubExp" class="preset-subtab active" onclick="switchPresetType('expiry')">效期快捷按钮</button>
-          <button id="pSubBrew" class="preset-subtab" onclick="switchPresetType('brew')">茶汤快捷按钮</button>
+          <button id="pSubExp" class="preset-subtab active" onclick="switchPresetType('expiry')">效期按钮</button>
+          <button id="pSubBrew" class="preset-subtab" onclick="switchPresetType('brew')">茶汤按钮</button>
         </div>
 
         <div class="preset-list" id="presetList"></div>
 
         <div class="preset-form">
           <div class="preset-form-title" id="presetFormTitle">新增效期快捷按钮</div>
-          <label class="field-label" for="pEditName">按钮名称</label>
+          <label class="field-label" for="pEditName">名称</label>
           <input type="text" id="pEditName" placeholder="如：珍珠 / 茉莉">
           <div id="pEditExpWrap">
-            <span class="field-label">归属分类（决定列表分区）</span>
+            <span class="field-label">分类</span>
             <div class="seg-row" style="margin-bottom:9px;">
-              <button id="pCatTeaBtn" class="seg-btn" onclick="selectPresetEditCat('tea')">茶汤类（置顶）</button>
+              <button id="pCatTeaBtn" class="seg-btn" onclick="selectPresetEditCat('tea')">茶汤类</button>
               <button id="pCatSolidBtn" class="seg-btn active solid" onclick="selectPresetEditCat('solid')">固体物料</button>
             </div>
             <div class="input-pair">
@@ -836,21 +822,21 @@
           </div>
           <div id="pEditBrewWrap" class="input-pair" style="display:none;">
             <div>
-              <label class="field-label" for="pEditBrewM">泡制分钟</label>
+              <label class="field-label" for="pEditBrewM">泡制（分钟）</label>
               <input type="number" id="pEditBrewM" value="8" min="1">
             </div>
             <div>
-              <label class="field-label" for="pEditBrewExpH">同步茶汤效期(小时,0不加)</label>
+              <label class="field-label" for="pEditBrewExpH">同步效期（小时，0不加）</label>
               <input type="number" id="pEditBrewExpH" value="4" min="0">
             </div>
           </div>
           <div class="preset-form-bar">
-            <button class="m-btn m-cancel" id="pCancelEditBtn" style="display:none;" onclick="cancelEditPreset()">取消编辑</button>
-            <button class="m-btn m-ok" id="pSaveBtn" onclick="savePresetForm()">添加按钮</button>
+            <button class="m-btn m-cancel" id="pCancelEditBtn" style="display:none;" onclick="cancelEditPreset()">取消</button>
+            <button class="m-btn m-ok" id="pSaveBtn" onclick="savePresetForm()">添加</button>
           </div>
         </div>
         <div class="preset-reset-row">
-          <button class="btn-reset-default" id="resetPresetBtn" onclick="resetPresetsToDefault()">恢复当前分类默认预设</button>
+          <button class="btn-reset-default" id="resetPresetBtn" onclick="resetPresetsToDefault()">恢复默认</button>
         </div>
       </div>
 
@@ -858,30 +844,27 @@
       <div id="settingsPaneClosing" style="display:none;">
         <div class="setting-card">
           <div class="switch-row" style="margin-bottom:10px;">
-            <span class="setting-title">每日闭店专属界面</span>
+            <span class="setting-title">每日闭店模式</span>
             <button id="closeToggleBtn" class="switch-btn off" onclick="toggleCloseEnabled()">已关闭</button>
           </div>
           <div class="time-picked-display">
-            <span class="time-picked-label">每日闭店时间（18时起生效）</span>
+            <span class="time-picked-label">闭店时间</span>
             <span class="time-picked-val" id="closePickedVal">20 : 00</span>
           </div>
           <div class="time-picker-cols">
             <div class="time-col">
-              <div class="time-col-head">闭店小时 (18-23)</div>
+              <div class="time-col-head">小时 (18-23)</div>
               <div class="time-list compact" id="closeHourList"></div>
             </div>
             <div class="time-col">
-              <div class="time-col-head">闭店分钟 (00-59)</div>
+              <div class="time-col-head">分钟</div>
               <div class="time-list compact" id="closeMinList"></div>
             </div>
-          </div>
-          <div class="close-status-line">
-            规则：仅在开关开启、当前时间 ≥ 18:00 且达到设定闭店时间、且今日尚未确认闭店时触发。18:00 之前绝不触发；开机重启后自动恢复正常界面。
           </div>
           <div class="close-status-line" id="closeTodayInfo"></div>
         </div>
         <div style="text-align:left;margin-bottom:4px;">
-          <button class="btn-reset-default" onclick="resetTodayCloseFlag()">重置今日闭店确认状态</button>
+          <button class="btn-reset-default" onclick="resetTodayCloseFlag()">重置今日状态</button>
         </div>
       </div>
 
@@ -907,35 +890,35 @@
   <!-- 自定义效期弹窗（支持 按时长 / 按24h到期时刻 + 分类） -->
   <div class="modal-mask" id="expiryModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeModals()">
     <div class="modal tall">
-      <h3>添加自定义效期物料</h3>
-      <label class="field-label" for="expName">物料名称</label>
+      <h3>自定义效期</h3>
+      <label class="field-label" for="expName">名称</label>
       <input type="text" id="expName" placeholder="如：茉莉 / 珍珠 / 生椰乳">
 
-      <span class="field-label">归属分类</span>
+      <span class="field-label">分类</span>
       <div class="seg-row">
-        <button id="expCatTeaBtn" class="seg-btn" onclick="selectExpModalCategory('tea')">茶汤类（置顶）</button>
+        <button id="expCatTeaBtn" class="seg-btn" onclick="selectExpModalCategory('tea')">茶汤类</button>
         <button id="expCatSolidBtn" class="seg-btn active solid" onclick="selectExpModalCategory('solid')">固体物料</button>
       </div>
 
-      <span class="field-label">到期设定方式</span>
+      <span class="field-label">设定方式</span>
       <div class="seg-row">
-        <button id="expModeClockBtn" class="seg-btn active" onclick="selectExpModalMode('clock')">按到期时刻 (24h)</button>
-        <button id="expModeDurBtn" class="seg-btn" onclick="selectExpModalMode('duration')">按效期时长</button>
+        <button id="expModeClockBtn" class="seg-btn active" onclick="selectExpModalMode('clock')">到期时刻</button>
+        <button id="expModeDurBtn" class="seg-btn" onclick="selectExpModalMode('duration')">效期时长</button>
       </div>
 
       <!-- 模式A：按 24h 到期时刻（双栏滚动列表点选） -->
       <div id="expModeClockPane">
         <div class="time-picked-display">
-          <span class="time-picked-label">已选到期时刻（24h制）</span>
+          <span class="time-picked-label">到期时刻</span>
           <span class="time-picked-val" id="expPickedVal">08 : 00</span>
         </div>
         <div class="time-picker-cols">
           <div class="time-col">
-            <div class="time-col-head">选择小时 (00-23)</div>
+            <div class="time-col-head">小时</div>
             <div class="time-list" id="expHourList"></div>
           </div>
           <div class="time-col">
-            <div class="time-col-head">选择分钟 (00-59)</div>
+            <div class="time-col-head">分钟</div>
             <div class="time-list" id="expMinList"></div>
           </div>
         </div>
@@ -955,7 +938,7 @@
         </div>
       </div>
 
-      <div class="preview-box" id="expModalPreview">预览计算中...</div>
+      <div class="preview-box" id="expModalPreview"></div>
 
       <div class="modal-actions">
         <button class="m-btn m-cancel" onclick="closeModals()">取消</button>
@@ -967,16 +950,16 @@
   <!-- 自定义茶汤预制弹窗 -->
   <div class="modal-mask" id="brewModal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeModals()">
     <div class="modal">
-      <h3>自定义茶汤预制</h3>
+      <h3>自定义茶汤</h3>
       <label class="field-label" for="brewName">品名</label>
       <input type="text" id="brewName" placeholder="如：乌龙 / 四季春">
       <div class="input-pair">
         <div>
-          <label class="field-label" for="brewMins">泡制倒计时（分钟）</label>
+          <label class="field-label" for="brewMins">泡制（分钟）</label>
           <input type="number" id="brewMins" value="10" min="1">
         </div>
         <div>
-          <label class="field-label" for="brewExpHours">同步茶汤效期(小时,0不加)</label>
+          <label class="field-label" for="brewExpHours">同步效期（小时，0不加）</label>
           <input type="number" id="brewExpHours" value="4" min="0">
         </div>
       </div>
@@ -1020,9 +1003,9 @@
   ];
 
   var RINGTONES = [
-    { key: 'default', name: '清脆木琴（默认）', desc: '轻快不刺耳，循环舒适' },
-    { key: 'kalimba', name: '温暖拇指琴（备用1）', desc: '柔和节奏，久听不烦' },
-    { key: 'celesta', name: '清透风铃琴（备用2）', desc: '嘈杂环境也能清晰听见' }
+    { key: 'default', name: '清脆木琴' },
+    { key: 'kalimba', name: '温暖拇指琴' },
+    { key: 'celesta', name: '清透风铃琴' }
   ];
 
   var currentTab = 'expiry';
@@ -1433,9 +1416,6 @@
     tabBrew.setAttribute('aria-selected', tab === 'brew' ? 'true' : 'false');
     document.getElementById('footerExpiry').style.display = tab === 'expiry' ? 'block' : 'none';
     document.getElementById('footerBrew').style.display = tab === 'brew' ? 'block' : 'none';
-    document.getElementById('subInfoLeft').innerHTML = tab === 'expiry'
-      ? '提前15分提醒 · 剩5分锁屏'
-      : '归零自动转超时正计时';
   }
 
   function formatDurationShort(mins) {
@@ -1459,20 +1439,20 @@
         escapeHtml(ep.name) + '<span class="quick-sub">' +
         escapeHtml(subLabel) + '</span></button>';
     }
-    expHtml += '<button class="quick-btn custom" onclick="openExpiryModal()">+ 自定义<span class="quick-sub">24h时刻 / 时长</span></button>';
+    expHtml += '<button class="quick-btn custom" onclick="openExpiryModal()">+ 自定义</button>';
     document.getElementById('expiryBtnRow').innerHTML = expHtml;
 
     var brewHtml = '';
     for (var j = 0; j < brewPresets.length; j++) {
       var bp = brewPresets[j];
       var expText = bp.expiryMinutes > 0
-        ? ('同步' + formatDurationShort(bp.expiryMinutes).replace(' ', ''))
-        : '不同步效期';
+        ? formatDurationShort(bp.expiryMinutes).replace(' ', '')
+        : '不加效期';
       brewHtml += '<button class="quick-btn brew" onclick="clickBrewPreset(' + j + ')">泡 ' +
         escapeHtml(bp.name) + '<span class="quick-sub">' + bp.brewMinutes + '分 · ' +
         escapeHtml(expText) + '</span></button>';
     }
-    brewHtml += '<button class="quick-btn custom" onclick="openBrewModal()">+ 自定义<span class="quick-sub">品名+倒计时</span></button>';
+    brewHtml += '<button class="quick-btn custom" onclick="openBrewModal()">+ 自定义</button>';
     document.getElementById('brewBtnRow').innerHTML = brewHtml;
   }
 
@@ -1499,8 +1479,6 @@
   // ===================== 铃声设置 =====================
 
   function openRingModal() {
-    document.getElementById('ringModalNote').innerHTML =
-      '试听按当前音量播放一遍；闹钟触发时自动调至 ' + alarmVolume + '% 音量并无限循环，停止后恢复原音量。';
     renderRingList();
     document.getElementById('ringModal').className = 'modal-mask show';
   }
@@ -1536,7 +1514,7 @@
       var r = RINGTONES[i];
       var isSel = r.key === selectedRing;
       html += '<div class="ring-row' + (isSel ? ' selected' : '') + '">' +
-        '<div><div class="ring-name">' + escapeHtml(r.name) + '</div><div class="ring-desc">' + escapeHtml(r.desc) + '</div></div>' +
+        '<div class="ring-name">' + escapeHtml(r.name) + '</div>' +
         '<div class="ring-ops">' +
           '<button class="btn-try" onclick="previewRing(\'' + r.key + '\')">试听</button>' +
           (isSel
@@ -1666,7 +1644,7 @@
     document.getElementById('presetFormTitle').innerHTML = currentPresetType === 'expiry'
       ? '新增效期快捷按钮'
       : '新增茶汤快捷按钮';
-    document.getElementById('pSaveBtn').innerHTML = '添加按钮';
+    document.getElementById('pSaveBtn').innerHTML = '添加';
     document.getElementById('pCancelEditBtn').style.display = 'none';
   }
 
@@ -1675,7 +1653,7 @@
     var list = currentPresetType === 'expiry' ? expPresets : brewPresets;
     var html = '';
     if (list.length === 0) {
-      html = '<div class="preset-empty">暂无快捷按钮，可在下方新增或恢复默认预设</div>';
+      html = '<div class="preset-empty">暂无快捷按钮</div>';
     } else {
       for (var i = 0; i < list.length; i++) {
         var item = list[i];
@@ -1785,7 +1763,7 @@
     var btn = document.getElementById('resetPresetBtn');
     if (btn) {
       btn.className = 'btn-reset-default';
-      btn.innerHTML = '恢复当前分类默认预设';
+      btn.innerHTML = '恢复默认';
     }
   }
 
@@ -1855,11 +1833,11 @@
     var todayKey = getDateKey(new Date());
     var infoEl = document.getElementById('closeTodayInfo');
     if (closeState.confirmedDate === todayKey) {
-      infoEl.innerHTML = '今日状态：已完成闭店确认（次日 ' + escapeHtml(parsed.text) + ' 再次生效）';
+      infoEl.innerHTML = '今日状态：已确认（次日 ' + escapeHtml(parsed.text) + ' 生效）';
     } else if (closeConfig.enabled) {
-      infoEl.innerHTML = '今日状态：等待触发（每日 18:00 后达到 ' + escapeHtml(parsed.text) + ' 自动进入闭店界面）';
+      infoEl.innerHTML = '今日状态：待触发 · ' + escapeHtml(parsed.text);
     } else {
-      infoEl.innerHTML = '今日状态：闭店模式未开启';
+      infoEl.innerHTML = '今日状态：未开启';
     }
   }
 
@@ -1997,10 +1975,10 @@
     var now = new Date().getTime();
     var remainAction = target.actionAt - now;
     var statusDesc = remainAction > 0
-      ? ('当前处理倒计时剩余 ' + formatHMS(remainAction) + '（原到期 ' + formatHM(target.expireAt) + '）')
-      : ('已到达处理时间（原到期 ' + formatHM(target.expireAt) + '）');
+      ? ('剩 ' + formatHMS(remainAction) + ' · 原到期 ' + formatHM(target.expireAt))
+      : ('已到处理时间 · 原到期 ' + formatHM(target.expireAt));
     document.getElementById('delConfirmTitle').innerHTML = '处理「' + escapeHtml(target.name) + '」';
-    document.getElementById('delConfirmDesc').innerHTML = escapeHtml(statusDesc) + '，请选择操作：';
+    document.getElementById('delConfirmDesc').innerHTML = escapeHtml(statusDesc);
     document.getElementById('deleteConfirmModal').className = 'modal-mask top-z show';
   }
 
@@ -2786,7 +2764,7 @@
     var batchHtml = (dupMap[item.name] > 1 && item.createdAt)
       ? '<span class="batch-tag">' + formatHM(item.createdAt) + '制</span>'
       : '';
-    var subText = '需处理 ' + formatHM(item.actionAt) + ' · 原到期 ' + formatHM(item.expireAt);
+    var subText = '处理 ' + formatHM(item.actionAt) + ' · 到期 ' + formatHM(item.expireAt);
 
     var rightActionHtml = (v.bucket === 'action')
       ? '<button class="done-btn" onclick="completeAlarmTask(\'expiry\',' + item.id + ')">已处理</button>'
@@ -2815,7 +2793,7 @@
     var nowDate = new Date();
     var now = nowDate.getTime();
     var timeStr = pad(nowDate.getHours()) + ':' + pad(nowDate.getMinutes()) + ':' + pad(nowDate.getSeconds());
-    document.getElementById('clockText').innerHTML = '当前时间 ' + timeStr;
+    document.getElementById('clockText').innerHTML = timeStr;
 
     var closeStatusEl = document.getElementById('subCloseStatus');
     if (closeConfig.enabled) {
@@ -2828,7 +2806,7 @@
     if (checkClosingSchedule(nowDate)) {
       document.getElementById('closingClock').innerHTML = timeStr;
       document.getElementById('closingSummary').innerHTML =
-        '当前待清空记录：效期 <b>' + expiryItems.length + '</b> 项 · 茶汤 <b>' + brewItems.length + '</b> 项';
+        '待清空：效期 <b>' + expiryItems.length + '</b> 项 · 茶汤 <b>' + brewItems.length + '</b> 项';
       updateBall('闭店', 'closed');
       return;
     }
@@ -2844,7 +2822,7 @@
           lastContentSig = 'exp_empty';
           listEl.innerHTML = '<div class="empty-tip">' +
             '<svg class="empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/><path d="M12 2v3"/></svg>' +
-            '<b>还没有在售物料</b>点下方快捷按钮开始计时，<br>或用「+ 自定义」按到期时刻录入。</div>';
+            '<b>暂无在售物料</b></div>';
         }
         return;
       }
@@ -2929,7 +2907,7 @@
           lastContentSig = 'brew_empty';
           listEl.innerHTML = '<div class="empty-tip">' +
             '<svg class="empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3"/><path d="M10 2v3"/><path d="M14 2v3"/></svg>' +
-            '<b>没有正在泡的茶汤</b>点下方按钮开始泡制，<br>效期会自动同步到茶汤区。</div>';
+            '<b>暂无泡制中茶汤</b></div>';
         }
         return;
       }
@@ -2982,7 +2960,7 @@
               '<div class="card-left">' +
                 '<div class="title-line"><span class="card-name">' + escapeHtml(b.name) + '</span>' + bBatchHtml + '<span class="badge ' + bBadgeCls + '">' + bLabel + '</span></div>' +
                 '<div class="sub-time' + (isReady ? ' warn-red' : '') + '">' +
-                  (isReady ? '已泡好 · 捞出后点「已捞出」' : ('预计 ' + formatHM(b.endAt) + ' 泡好')) +
+                  (isReady ? ('原定 ' + formatHM(b.endAt)) : ('预计 ' + formatHM(b.endAt))) +
                 '</div>' +
               '</div>' +
               '<div class="card-right">' +

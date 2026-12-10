@@ -41,7 +41,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * 门店效期计时器 v1.2.0 悬浮窗核心服务。
+ * 门店效期计时器 v1.2.1 悬浮窗核心服务。
  * - 常驻悬浮球（不缩边、不半透明），可拖动、动态缩放，单击展开/收起面板
  * - 面板收起时 View.GONE + NOT_FOCUSABLE|NOT_TOUCHABLE，WebView 后台继续计时
  * - 支持自动弹窗 & 最后 5 分钟最终通牒强制锁屏弹窗（未确认废弃前禁止收起）
@@ -937,7 +937,7 @@ public class FloatingService extends Service {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.2.0";
+            return "1.2.1";
         }
     }
 

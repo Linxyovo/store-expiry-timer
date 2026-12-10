@@ -23,3 +23,10 @@
 ## 当前状态与下一步（核对于 2026-12-09）
 - **现役版本**：`v1.2.0`（`versionCode 15`），已完成响铃弹窗自动切页、停止响铃联动完成任务、青瓷浅色主题重构与 Impeccable 审查优化。
 - **待补充**：在 `docs/` 补齐 3 张实机截图（`preview-expiry.png`、`preview-brew.png`、`preview-closing.png`）并更新 `README.md`「界面预览」一节。
+
+## UI & Copywriting Discipline
+- **Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.**
+- 禁止在按钮下方、标题下方或卡片内添加说明书式的解释文字、引导废话和无意义的营销 Slogan。
+- 优先通过排版层级、间距、对齐、图标和状态色传达功能意图，而不是靠堆砌说明性文字弥补设计含糊。
+- **例外边界**：明确要求保留的业务强提醒、告警状态与防呆红线文案（如防过期扫码警示、超时提示）属于功能信息，不得误删。
+
