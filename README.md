@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.2.1-0F766E?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v1.3.0-0F766E?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/Android-5.1.1%2B%20(API%2021)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 5.1.1+" />
   <img src="https://img.shields.io/badge/Target-RK3288%20POS-475569?style=flat-square" alt="RK3288 POS" />
   <img src="https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square" alt="License" />
@@ -40,11 +40,14 @@
 - **15 / 10 / 5 分钟三级红线**：标称 > 15 分统一提前 15 分倒数；提前 10 分变橙黄并自动弹面板；距原始到期 ≤ 5 分触发强制锁屏，全部确认废弃前禁止收起。
 - **响铃联动与防误删**：响铃自动切至对应标签页，停铃同步完成任务；删除需二次确认并保留 5 秒撤销。
 
-### 3. 茶汤预制与超时正计时
+### 3. 茶汤预制、联动取消与超时正计时
 - **泡制同步效期**：内置 `茉莉（8 分 / 同步 4h）`、`红茶（12 分 / 同步 4h）` 及自定义茶汤，开泡即写入「茶汤类」效期列表。
+- **取消联删与撤销**：泡制中取消任务时同步移除关联茶汤效期，支持 5 秒撤销同时恢复；确认「已捞出」后保留效期继续倒计时。
 - **超时正计时**：泡制归零后自动转为红色超时正计时（如 `已超时 +01:25`），确认「已捞出」后停铃。
 
-### 4. 100% 音量循环响铃与锁键防误触
+### 4. 离线智能语音播报、循环响铃与锁键防误触
+- **纯离线语音提醒**：内置 6 条离线语音，茶汤泡好支持茉莉、红茶专属语音与自定义茶汤通用语音；珍珠到期前 15 分钟自动识别是否存在下一有效批次（分别提醒预制或废弃）；其余物料到期前 15 分钟播放通用效期语音。
+- **排队与铃声协调**：多任务并发按茶汤优先、效期随后单通道依次播报；播报期间暂停循环铃声，结束后自动恢复，最终通牒与闭店模式保持最高优先级。
 - **3 段内置铃声**：清脆木琴（默认）、温暖拇指琴、清透风铃琴，支持试听与持久化切换，未确认前循环重播。
 - **音量拉起与锁键**：提醒音量默认 `100%`（可调 `50%`–`100%`），停铃恢复原音量；开启「锁定音量键」可拦截物理键防误静音。
 
@@ -69,10 +72,10 @@
 
 | 项目 | 规格 |
 | :--- | :--- |
-| **当前最新版本** | `v1.2.1`（`versionCode 16`，包名 `com.expiry.app`） |
+| **当前最新版本** | `v1.3.0`（`versionCode 17`，包名 `com.expiry.app`） |
 | **系统兼容** | Android 5.0+（`minSdk 21` / `targetSdk 28`），重点适配 Android 5.1.1（API 22） |
 | **适配硬件** | RK3288 单屏 POS 机（兼容常规 Android 手机） |
-| **签名与前端** | V1 + V2 双签名；WebView 纯 ES5 + Flex 布局 |
+| **签名与前端** | `v1.3.0+` 固定证书 V1 + V2 双签名；WebView 纯 ES5 + Flex 布局 |
 | **系统权限** | 零联网权限：仅申请 `SYSTEM_ALERT_WINDOW`、`FOREGROUND_SERVICE`、`RECEIVE_BOOT_COMPLETED`、`WAKE_LOCK`、`MODIFY_AUDIO_SETTINGS` |
 
 ---
@@ -80,7 +83,7 @@
 ## 下载与安装
 
 ### 获取安装包
-- **Releases（推荐）**：前往 [Releases](https://github.com/Linxyovo/store-expiry-timer/releases) 下载 `Store-Expiry-Timer-v1.2.1.apk`。
+- **Releases（推荐）**：前往 [Releases](https://github.com/Linxyovo/store-expiry-timer/releases) 下载 `Store-Expiry-Timer-v1.3.0.apk`。
 - **Actions 产物**：前往 [Actions](https://github.com/Linxyovo/store-expiry-timer/actions) 打开最新绿勾 `Build Android APK`，下载底部 **Artifacts** 解压。
 
 ### 安装到 RK3288 单屏机
@@ -88,7 +91,7 @@
 
 1. **U 盘拷贝（推荐）**：拷入 U 盘插入设备 USB 口，通过系统「文件管理」点击安装。
 2. **局域网 HTTP**：同 Wi-Fi 下开启本地 `http://` 共享，在设备浏览器下载后从文件管理器安装。
-3. **启动与升级**：`v1.2.1` 沿用包名 `com.expiry.app`，支持旧版直接覆盖安装；Android 5.1.1 安装后即弹悬浮球，Android 6.0+ 需授予「显示在其他应用上层」权限。
+3. **启动与升级**：`v1.3.0` 起启用固定证书签名（后续版本均可直接覆盖安装）。若从 `v1.2.1` 及更早版本升级，因历史包使用临时调试签名无法直接覆盖，请先在非营业时段记录现有快捷按钮与设置后再升级；Android 5.1.1 安装后即弹悬浮球，Android 6.0+ 需授予「显示在其他应用上层」权限。
 
 ---
 

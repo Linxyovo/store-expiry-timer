@@ -29,7 +29,28 @@ jobs:
         with:
           gradle-version: '8.5'
 
+      - name: Decode signing keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            KS_PATH="${RUNNER_TEMP}/store-expiry-timer.p12"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KS_PATH"
+            echo "ANDROID_KEYSTORE_PATH=${KS_PATH}" >> "$GITHUB_ENV"
+            echo "Fixed signing keystore configured."
+          elif [ "${GITHUB_REF_NAME}" = "main" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret on main branch."
+            exit 1
+          else
+            echo "No fixed keystore secret set; using ephemeral debug keystore."
+          fi
+
       - name: Build Debug APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleDebug
 
       - name: Upload APK
