@@ -1022,6 +1022,7 @@
 
   var expiryItems = [];
   var brewItems = [];
+  var lastTaskId = 0;
   var expPresets = [];
   var brewPresets = [];
   var selectedRing = 'default';
@@ -1133,6 +1134,9 @@
 
     for (var ei = 0; ei < expiryItems.length; ei++) {
       normalizeExpiryItem(expiryItems[ei]);
+      reserveTaskId(expiryItems[ei].id);
+      // 已捞出的泡制不在列表中，保留其效期引用的 ID，避免重启后复用。
+      reserveTaskId(expiryItems[ei].sourceBrewId);
     }
 
     try {
@@ -1145,6 +1149,7 @@
     } catch (e) { brewItems = []; }
 
     for (var bi = 0; bi < brewItems.length; bi++) {
+      reserveTaskId(brewItems[bi].id);
       if (typeof brewItems[bi].acked !== 'boolean') {
         brewItems[bi].acked = !!brewItems[bi].alerted;
       }
@@ -1927,7 +1932,16 @@
 
   // ===================== 效期与茶汤业务 =====================
 
-  function addExpiryCore(name, expireAt, totalMs, category) {
+  function reserveTaskId(id) {
+    if (typeof id === 'number' && id > lastTaskId) lastTaskId = id;
+  }
+
+  function nextTaskId(now) {
+    lastTaskId = Math.max(now, lastTaskId + 1);
+    return lastTaskId;
+  }
+
+  function addExpiryCore(name, expireAt, totalMs, category, sourceBrewId) {
     var now = new Date().getTime();
     var effTotal = totalMs > 0 ? totalMs : Math.max(60000, expireAt - now);
     var useEarly = effTotal > EARLY_OFFSET_MS;
@@ -1935,7 +1949,8 @@
     var actionTotalMs = Math.max(60000, actionAt - now);
 
     expiryItems.push({
-      id: now + Math.floor(Math.random() * 100000),
+      id: nextTaskId(now),
+      sourceBrewId: sourceBrewId,
       name: name,
       category: category === 'tea' ? 'tea' : 'solid',
       createdAt: now,
@@ -1952,10 +1967,10 @@
     render();
   }
 
-  function addExpiryByDuration(name, totalMinutes, category) {
+  function addExpiryByDuration(name, totalMinutes, category, sourceBrewId) {
     var now = new Date().getTime();
     var totalMs = totalMinutes * 60000;
-    addExpiryCore(name, now + totalMs, totalMs, category);
+    addExpiryCore(name, now + totalMs, totalMs, category, sourceBrewId);
   }
 
   function addExpiryByTimestamp(name, expireAt, category) {
@@ -2085,8 +2100,9 @@
   function startBrew(name, brewMinutes, expiryMinutes) {
     var now = new Date().getTime();
     var brewMs = brewMinutes * 60000;
+    var brewId = nextTaskId(now);
     brewItems.push({
-      id: now + Math.floor(Math.random() * 100000),
+      id: brewId,
       name: name,
       createdAt: now,
       totalMs: brewMs,
@@ -2095,7 +2111,7 @@
       acked: false
     });
     if (expiryMinutes && expiryMinutes > 0) {
-      addExpiryByDuration(name, expiryMinutes, 'tea');
+      addExpiryByDuration(name, expiryMinutes, 'tea', brewId);
       showToast('开始泡制 ' + name + '（' + brewMinutes + '分），已同步至茶汤区');
     } else {
       saveAll();
@@ -2106,15 +2122,17 @@
 
   // 泡制中点 × = 取消泡制（可撤销）；已泡好点「已捞出」走完成任务流程
   function removeBrew(id) {
-    var next = [];
-    var removed = null;
-    for (var i = 0; i < brewItems.length; i++) {
-      if (brewItems[i].id === id && removed === null) removed = brewItems[i];
-      else next.push(brewItems[i]);
+    var removed = takeTaskItem('brew', id);
+    if (!removed) return;
+    var entries = [{ kind: 'brew', item: removed }];
+    // 只按显式关联取消，旧任务和手动添加的效期不参与联删。
+    for (var i = expiryItems.length - 1; i >= 0; i--) {
+      if (expiryItems[i].sourceBrewId != null && expiryItems[i].sourceBrewId === id) {
+        entries.push({ kind: 'expiry', item: expiryItems.splice(i, 1)[0] });
+      }
     }
-    brewItems = next;
     saveAll();
-    if (removed) showUndoBar([{ kind: 'brew', item: removed }], '已取消泡制');
+    showUndoBar(entries, '已取消泡制');
     checkAlarmBanner();
     render();
   }
