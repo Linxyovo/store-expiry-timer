@@ -25,6 +25,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -39,6 +40,8 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONObject;
 
 /**
  * 门店效期计时器 v1.2.1 悬浮窗核心服务。
@@ -230,11 +233,11 @@ public class FloatingService extends Service {
 
     private void enforceVolumeLock(boolean fromObserver) {
         if (audioManager == null || isSelfChangingVolume) return;
-        if (!volumeKeyLocked && !alarmActive) return;
+        if (!volumeKeyLocked && !alarmActive && voiceToken.isEmpty()) return;
         try {
             int current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
             int target;
-            if (alarmActive) {
+            if (alarmActive || !voiceToken.isEmpty()) {
                 target = calcAlarmTargetVolume();
             } else {
                 if (lockedVolumeTarget < 0) {
@@ -609,6 +612,128 @@ public class FloatingService extends Service {
 
     // ===================== 音频 =====================
 
+    // 单通道语音。voiceToken 在两段语音交接时仍有效，避免看门狗抢先重响。
+    private String voiceToken = "";
+    private MediaPlayer voicePlayer;
+    private ToneGenerator fallbackTone;
+
+    private String voiceAsset(String key) {
+        switch (key) {
+            case "jasmine_brew_done":
+            case "blacktea_brew_done":
+            case "generic_brew_done":
+            case "generic_expiry_alert":
+            case "pearl_prepare":
+            case "pearl_discard":
+                return "audio/" + key + ".mp3";
+            default:
+                throw new IllegalArgumentException("Unknown voice key");
+        }
+    }
+
+    private final Runnable voiceTimeout = new Runnable() {
+        @Override public void run() {
+            Log.w("TimerVoice", "Playback timeout: " + voiceToken);
+            finishVoice(false);
+        }
+    };
+
+    private final Runnable voiceHandoffTimeout = new Runnable() {
+        @Override public void run() {
+            // 页面异常或回调丢失时不能长期压住原有铃声。
+            Log.w("TimerVoice", "Queue callback timeout: " + voiceToken);
+            clearVoice();
+            if (alarmActive) alarmWatchdog();
+            else restoreVolume();
+        }
+    };
+
+    private void releaseVoicePlayer() {
+        mainHandler.removeCallbacks(voiceTimeout);
+        MediaPlayer old = voicePlayer;
+        voicePlayer = null;
+        if (old != null) {
+            try { old.release(); } catch (Exception e) { Log.w("TimerVoice", "Release failed", e); }
+        }
+    }
+
+    private void clearVoice() {
+        mainHandler.removeCallbacks(voiceHandoffTimeout);
+        releaseVoicePlayer();
+        voiceToken = "";
+    }
+
+    private void finishVoice(boolean success) {
+        releaseVoicePlayer();
+        mainHandler.postDelayed(voiceHandoffTimeout, 1500);
+        try {
+            if (webView != null) {
+                webView.evaluateJavascript("window.onVoiceFinished && window.onVoiceFinished("
+                    + JSONObject.quote(voiceToken) + "," + success + ")", null);
+            }
+        } catch (Exception e) {
+            Log.w("TimerVoice", "Queue callback failed", e);
+        }
+    }
+
+    private void setVoiceInternal(String token, String key, final long deadline, boolean alarmNeeded) {
+        if (!initialized) return;
+        if (!voiceToken.isEmpty() && voiceToken.equals(token)) return;
+        boolean wasBusy = !voiceToken.isEmpty();
+        clearVoice();
+        if (!alarmNeeded && alarmActive) stopAlarmInternal();
+        if (token.isEmpty()) {
+            if (wasBusy && alarmActive) alarmWatchdog();
+            if (!alarmActive) restoreVolume();
+            return;
+        }
+
+        voiceToken = token;
+        releasePlayer();
+        stopFallbackTone();
+        raiseVolumeForAlarm();
+        try (AssetFileDescriptor afd = getAssets().openFd(voiceAsset(key))) {
+            final MediaPlayer mp = new MediaPlayer();
+            voicePlayer = mp;
+            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+                @Override public void onPrepared(MediaPlayer player) {
+                    if (player != voicePlayer) return;
+                    if (deadline > 0 && System.currentTimeMillis() >= deadline) {
+                        finishVoice(false);
+                        return;
+                    }
+                    try {
+                        player.start();
+                    } catch (Exception e) {
+                        Log.w("TimerVoice", "Start failed: " + voiceToken, e);
+                        finishVoice(false);
+                    }
+                }
+            });
+            mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(MediaPlayer player) {
+                    if (player == voicePlayer) finishVoice(true);
+                }
+            });
+            mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                @Override public boolean onError(MediaPlayer player, int what, int extra) {
+                    if (player == voicePlayer) {
+                        Log.w("TimerVoice", "Decode failed: " + voiceToken + " " + what + "/" + extra);
+                        finishVoice(false);
+                    }
+                    return true;
+                }
+            });
+            mainHandler.postDelayed(voiceTimeout, 12000);
+            mp.prepareAsync();
+        } catch (Exception e) {
+            Log.w("TimerVoice", "Cannot play " + token, e);
+            finishVoice(false);
+        }
+    }
+
     private String resolveAudioAsset(String key) {
         if ("kalimba".equals(key)) return "audio/ring_kalimba.wav";
         if ("celesta".equals(key)) return "audio/ring_celesta.wav";
@@ -687,14 +812,14 @@ public class FloatingService extends Service {
         mainHandler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (alarmActive) startPlayer(alarmRingKey, true);
+                if (alarmActive && voiceToken.isEmpty()) startPlayer(alarmRingKey, true);
             }
         }, 300);
     }
 
-    /** 每秒检查：只要未点击停止，铃声必须在响 */
+    /** 仅在没有语音占用通道时维持未确认的循环铃声。 */
     private void alarmWatchdog() {
-        if (!alarmActive) return;
+        if (!alarmActive || !voiceToken.isEmpty()) return;
         if (mediaPlayer == null) {
             if (!startPlayer(alarmRingKey, true)) playToneFallback();
             return;
@@ -714,10 +839,17 @@ public class FloatingService extends Service {
         if (now - lastToneFallbackAt < 2000) return;
         lastToneFallbackAt = now;
         try {
-            ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
-            tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500);
+            stopFallbackTone();
+            fallbackTone = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
+            fallbackTone.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 1500);
         } catch (Exception ignored) {
         }
+    }
+
+    private void stopFallbackTone() {
+        if (fallbackTone == null) return;
+        try { fallbackTone.release(); } catch (Exception ignored) {}
+        fallbackTone = null;
     }
 
     private void raiseVolumeForAlarm() {
@@ -740,12 +872,13 @@ public class FloatingService extends Service {
     }
 
     private void playAlarmInternal(String key, String toastMsg) {
+        if (!initialized) return;
         if (key == null || key.length() == 0) key = "default";
         boolean alreadyRinging = alarmActive && key.equals(alarmRingKey) && mediaPlayer != null;
         alarmActive = true;
         alarmRingKey = key;
         raiseVolumeForAlarm();
-        if (!alreadyRinging) {
+        if (!alreadyRinging && voiceToken.isEmpty()) {
             if (!startPlayer(key, true)) playToneFallback();
         }
         if (toastMsg != null && toastMsg.length() > 0) {
@@ -756,11 +889,13 @@ public class FloatingService extends Service {
     private void stopAlarmInternal() {
         alarmActive = false;
         releasePlayer();
-        restoreVolume();
+        stopFallbackTone();
+        if (voiceToken.isEmpty()) restoreVolume();
     }
 
     private void previewInternal(String key) {
-        // 试听：先停掉任何响铃并恢复音量，然后以当前音量播放一遍（不拉高音量、不循环）
+        // 试听不得覆盖正在播放的语音或提醒。
+        if (!initialized || alarmActive || !voiceToken.isEmpty()) return;
         stopAlarmInternal();
         if (!startPlayer(key, false)) playToneFallback();
     }
@@ -802,6 +937,16 @@ public class FloatingService extends Service {
                     if (locked) {
                         showPanel();
                     }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setVoice(final String token, final String key, final long deadline,
+                             final boolean alarmNeeded) {
+            mainHandler.post(new Runnable() {
+                @Override public void run() {
+                    setVoiceInternal(token, key, deadline, alarmNeeded);
                 }
             });
         }
@@ -853,7 +998,7 @@ public class FloatingService extends Service {
                 public void run() {
                     int clamped = Math.max(50, Math.min(100, percent));
                     alarmVolumePercent = clamped;
-                    if (alarmActive) {
+                    if (alarmActive || !voiceToken.isEmpty()) {
                         setStreamVolumeSafe(calcAlarmTargetVolume());
                     }
                 }
@@ -866,7 +1011,7 @@ public class FloatingService extends Service {
                 @Override
                 public void run() {
                     volumeKeyLocked = locked;
-                    if (locked && audioManager != null && !alarmActive) {
+                    if (locked && audioManager != null && !alarmActive && voiceToken.isEmpty()) {
                         try {
                             lockedVolumeTarget = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
                         } catch (Exception ignored) {
@@ -945,6 +1090,7 @@ public class FloatingService extends Service {
         unregisterVolumeObserver();
         if (mainHandler != null) mainHandler.removeCallbacksAndMessages(null);
         stopAlertAnimation();
+        clearVoice();
         stopAlarmInternal();
         panelLocked = false;
         if (ballContainer != null) {

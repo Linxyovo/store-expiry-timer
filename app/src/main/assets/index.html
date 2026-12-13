@@ -1229,7 +1229,11 @@
       localStorage.setItem(ALARM_VOL_KEY, String(alarmVolume));
       localStorage.setItem(VOL_LOCK_KEY, volumeLocked ? '1' : '0');
       localStorage.setItem(AUTO_POP_KEY, autoPopupEnabled ? '1' : '0');
-    } catch (e) {}
+      return true;
+    } catch (e) {
+      console.error('Unable to save timer state', e);
+      return false;
+    }
   }
 
   function syncNativeSettings() {
@@ -2273,6 +2277,110 @@
 
   // ===================== 闹钟响铃控制 =====================
 
+  // 语音队列随任务持久化。voiceCue 为资源键时待播，null 表示已领取或失效。
+  var activeVoice = null;
+  var nativeVoiceToken = null;
+
+  function brewVoiceKey(name) {
+    switch (trimStr(name)) {
+      case '茉莉': case '茉莉茶': case '茉莉花茶': case '茉莉茶汤':
+        return 'jasmine_brew_done';
+      case '红茶': case '红茶茶汤':
+        return 'blacktea_brew_done';
+      default:
+        return 'generic_brew_done';
+    }
+  }
+
+  function isPearl(item) {
+    return trimStr(item.name) === '珍珠';
+  }
+
+  function hasNextPearl(item, now) {
+    if (typeof item.createdAt !== 'number') return false;
+    // 已完成或删除的任务已移出列表。预警、处理响铃均不代表物理到期。
+    for (var i = 0; i < expiryItems.length; i++) {
+      var other = expiryItems[i];
+      if (other.id !== item.id && isPearl(other) &&
+          typeof other.createdAt === 'number' && other.createdAt > item.createdAt &&
+          other.createdAt <= now && other.expireAt > now) return true;
+    }
+    return false;
+  }
+
+  function expiryVoiceKey(item, now) {
+    if (!isPearl(item)) return 'generic_expiry_alert';
+    return hasNextPearl(item, now) ? 'pearl_discard' : 'pearl_prepare';
+  }
+
+  // 与原到期剩余分钟的向上取整一致，只在 (14:00, 15:00] 内允许开始播报。
+  function inExpiryVoiceWindow(item, now) {
+    var due = item.expireAt - EARLY_OFFSET_MS;
+    var duration = typeof item.totalMs === 'number' ? item.totalMs : item.expireAt - item.createdAt;
+    return duration >= EARLY_OFFSET_MS && now >= due && now < due + 60000 && !item.actionAcked;
+  }
+
+  function voiceValid(event, now) {
+    var t = event.task;
+    if ((event.brew ? brewItems : expiryItems).indexOf(t) === -1) return false;
+    return event.brew ? t.endAt <= now && !t.acked : inExpiryVoiceWindow(t, now);
+  }
+
+  // 同级按到点时刻排队。最终通牒独占铃声，泡制优先于普通效期。
+  function nextVoice(list, brew, now) {
+    var best = null;
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (!t.voiceCue || (brew ? t.acked || t.endAt > now : !inExpiryVoiceWindow(t, now))) continue;
+      var due = brew ? t.endAt : t.expireAt;
+      if (!best || due < best.due) best = { task: t, brew: brew, key: t.voiceCue, due: due };
+    }
+    return best;
+  }
+
+  function syncVoiceQueue(now, blocked) {
+    var bridge = window.AndroidBridge;
+    if (!bridge || !bridge.setVoice) return;
+    if (activeVoice && (blocked || !voiceValid(activeVoice, now) || now >= activeVoice.timeout)) {
+      activeVoice = null;
+    }
+    if (!blocked && !activeVoice) {
+      var event = nextVoice(brewItems, true, now) || nextVoice(expiryItems, false, now);
+      if (event) {
+        // 先持久化领取状态，再交给原生。写入失败时只保留原提醒。
+        event.task.voiceCue = null;
+        if (saveAll()) activeVoice = event;
+      }
+    }
+    var token = activeVoice
+      ? (activeVoice.brew ? 'brew:' : 'expiry:') + activeVoice.task.id + ':' + activeVoice.key
+      : '';
+    if (nativeVoiceToken === token) return;
+    var deadline = activeVoice && !activeVoice.brew
+      ? activeVoice.task.expireAt - EARLY_OFFSET_MS + 60000 : 0;
+    if (activeVoice) activeVoice.timeout = now + 15000;
+    try {
+      bridge.setVoice(token, activeVoice ? activeVoice.key : '', deadline,
+        !closeState.active && !!getNextUnackedAlarm(now));
+      nativeVoiceToken = token;
+    } catch (e) {
+      activeVoice = null;
+      nativeVoiceToken = null;
+      console.error('Voice bridge failed', e);
+    }
+  }
+
+  window.onVoiceFinished = function(token, success) {
+    if (!activeVoice || token !== nativeVoiceToken) return;
+    if (!success && activeVoice.brew && activeVoice.key !== 'generic_brew_done') {
+      activeVoice.key = 'generic_brew_done';
+    } else {
+      activeVoice = null;
+    }
+    // 每次交接重新检查任务、闭店和最高优先级提醒，包括播放期间的确认操作。
+    render();
+  };
+
   function triggerAlarm(msg) {
     document.getElementById('alarmText').innerHTML = escapeHtml(msg);
     document.getElementById('alarmBanner').className = 'alarm-banner show';
@@ -2286,12 +2394,14 @@
     for (var i = 0; i < brewItems.length; i++) {
       if (brewItems[i].alerted && !brewItems[i].acked) {
         brewItems[i].acked = true;
+        brewItems[i].voiceCue = null;
         changed = true;
       }
     }
     for (var j = 0; j < expiryItems.length; j++) {
       if (expiryItems[j].actionAlerted && !expiryItems[j].actionAcked) {
         expiryItems[j].actionAcked = true;
+        expiryItems[j].voiceCue = null;
         changed = true;
       }
     }
@@ -2584,6 +2694,15 @@
       var remOrig = item.expireAt - now;
       var remAction = item.actionAt - now;
 
+      var inVoiceWindow = inExpiryVoiceWindow(item, now);
+      if (item.voiceCue && !inVoiceWindow) {
+        item.voiceCue = null;
+        stateChanged = true;
+      }
+      if (typeof item.voiceCue === 'undefined' && !item.actionAlerted && inVoiceWindow) {
+        item.voiceCue = expiryVoiceKey(item, now);
+        stateChanged = true;
+      }
       if (remOrig <= ULTIMATUM_MS) {
         hasUltimatum = true;
         alertExpCount++;
@@ -2639,6 +2758,7 @@
         if (!b.alerted) {
           b.alerted = true;
           b.acked = false;
+          b.voiceCue = brewVoiceKey(b.name);
           newlyBrewReadyName = b.name;
           if (autoPopupEnabled) shouldAutoOpen = true;
           stateChanged = true;
@@ -2663,6 +2783,7 @@
     // 最终通牒强制锁屏层
     ultItems.sort(function(a, b) { return a.expireAt - b.expireAt; });
     renderUltimatumOverlay(ultItems, now);
+    syncVoiceQueue(now, hasUltimatum);
 
     // 响铃与自动弹窗触发
     if (newlyUltimatumName) {
@@ -2675,8 +2796,13 @@
     } else {
       // 实时刷新横幅剩余分钟，避免横幅与卡片时间不一致
       var liveAlarm = getNextUnackedAlarm(now);
-      if (liveAlarm && document.getElementById('alarmBanner').className.indexOf('show') !== -1) {
-        document.getElementById('alarmText').innerHTML = escapeHtml(liveAlarm.msg);
+      if (liveAlarm) {
+        if (document.getElementById('alarmBanner').className.indexOf('show') === -1) {
+          // WebView 重建时恢复未确认铃声，已领取的语音不会再次入队。
+          triggerAlarm(liveAlarm.msg);
+        } else {
+          document.getElementById('alarmText').innerHTML = escapeHtml(liveAlarm.msg);
+        }
       }
     }
 
@@ -2822,6 +2948,7 @@
     }
 
     if (checkClosingSchedule(nowDate)) {
+      syncVoiceQueue(now, true);
       document.getElementById('closingClock').innerHTML = timeStr;
       document.getElementById('closingSummary').innerHTML =
         '待清空：效期 <b>' + expiryItems.length + '</b> 项 · 茶汤 <b>' + brewItems.length + '</b> 项';
