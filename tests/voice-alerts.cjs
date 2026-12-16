@@ -713,3 +713,145 @@ test('F short list never changes brew ball countdown, expiry or final warning',(
   p.jump(minute);assert.match(states.at(-1)[0],/07:00/);assert.equal(a.expiryItems.length,2);
   p.pearl(4);a.render();assert.ok(a.isUltimatumLocked);assert.equal(a.shortScreen,'');assert.ok(p.sound.ringing);
 });
+
+// DEV-006. Dates below use the simulated local day 2026-12-13.
+function packaged(a,name='饼干',expiryDate='2026-12-19',productionDate='2026-11-01'){
+  a.shortSaveForm({name,category:'packaged',productionDate,expiryDate});
+  return a.shortData.items.at(-1);
+}
+function fakeShortName(a,value){
+  const get=a.document.getElementById;
+  a.document.getElementById=id=>id==='shortName'?{value}:get(id);
+}
+function legacyShort(){
+  const row={id:32,name:'饼干',openedDate:'2026-12-10',expiryDate:'2026-12-20',
+    createdAt:initial-1000,updatedAt:initial,reminderState:{pre:'2026-12-12'}};
+  const history=['remove','edit','scrap','used'].map((type,i)=>({
+    ...row,id:40+i,itemId:12,day:'2026-12-12',processedAt:initial-dayMs,delta:-8,type,
+    ...(type==='edit'?{after:{name:'饼干',openedDate:'2026-12-09',expiryDate:row.expiryDate}}:{})
+  }));
+  return {seq:43,items:[row],history,damaged:[]};
+}
+const legacyPage=()=>page({store_short_v1:JSON.stringify(legacyShort())});
+test('006-01 opened default and explicit save',()=>{
+  const a=page().app;a.shortEdit(0);
+  assert.equal(a.shortForm.openedDate,'2026-12-13');assert.equal(a.shortForm.category,'opened');
+  const r=addShort(a);assert.equal(r.category,'opened');assert.ok(!('productionDate' in r));
+});
+test('006-02 production only; handle and verify carry category and dates',()=>{
+  const a=page().app,r=packaged(a);assert.equal(r.productionDate,'2026-11-01');
+  assert.ok(!('openedDate' in r));a.shortHandle(r.id);
+  for(let i=0;i<2;i++){
+    const html=a.el('shortModal').innerHTML;assert.match(html,/预包装商品.*生产日期/);assert.doesNotMatch(html,/开封日期/);
+    a.verifyShort(r.id,'used');
+  }
+});
+test('006-03 switching preserves name and expiration',()=>{
+  const a=page().app;fakeShortName(a,'饼干');a.shortEdit(0);a.shortForm.expiryDate='2026-12-20';
+  a.switchShortKind('packaged');assert.equal(a.shortForm.name,'饼干');assert.equal(a.shortForm.expiryDate,'2026-12-20');
+  assert.match(a.el('shortModal').innerHTML,/生产日期/);
+});
+test('006-04 no implicit production date, reject invalid ranges',()=>{
+  const a=page().app;fakeShortName(a,'物料');a.shortEdit(0);a.switchShortKind('packaged');
+  assert.equal(a.shortForm.productionDate,'');
+  for(const d of ['',undefined,'2026-12-14','2026-11-31','2026-12-11'])packaged(a,'商品','2026-12-10',d===undefined?null:d);
+  assert.equal(a.shortData.items.length,0);
+});
+test('006-05 switching either way clears start date',()=>{
+  const a=page().app;fakeShortName(a,'物料');a.shortEdit(0);a.switchShortKind('packaged');
+  assert.ok(!('openedDate' in a.shortForm));a.shortForm.productionDate='2026-01-01';a.switchShortKind('opened');
+  assert.equal(a.shortForm.openedDate,'');assert.ok(!('productionDate' in a.shortForm));
+});
+test('006-06 historic year and leap month in picker',()=>{
+  const a=page().app;fakeShortName(a,'物料');a.shortEdit(0);a.switchShortKind('packaged');a.pickShort('productionDate');
+  assert.match(a.el('shortModal').innerHTML,/2016年/);a.changeShortDate(0,2016);a.changeShortDate(1,2);
+  a.changeShortDate(2,29);a.acceptShortDate();assert.equal(a.shortForm.productionDate,'2016-02-29');
+});
+test('006-07 same name different batches',()=>{
+  const a=page().app,r=packaged(a),b=addShort(a,'2026-12-19',r.name);
+  assert.notEqual(r.id,b.id);processOne(a,r.id);assert.equal(a.shortData.items[0].id,b.id);
+});
+test('006-08 groups then expiry ascending within group',()=>{
+  const a=page().app;packaged(a,'丙','2026-12-14');addShort(a,'2026-12-19','乙');
+  packaged(a,'丁');addShort(a,'2026-12-16','甲');assert.match(a.shortRows(false),/开封物料.*甲.*乙.*预包装商品.*丙.*丁/);
+});
+test('006-09 late then today before future, correct clips',()=>{
+  const p=page(),a=p.app;addShort(a,'2026-12-13','今日批');packaged(a,'昨日批','2026-12-12');packaged(a,'未来批');
+  assert.match(a.shortRows(false),/需立即处理.*昨日批.*今日批.*未来批/);assert.deepEqual(p.keys(),[lateClip]);
+});
+test('006-10 urgent batches appear once with text category',()=>{
+  const a=page().app;packaged(a,'独立批','2026-12-13');const s=a.shortRows(false);
+  assert.equal(s.match(/独立批/g).length,1);assert.match(s,/预包装商品.*今日到期.*生产日期/);
+  assert.equal(s.match(/group-header/g).length,1);
+});
+test('006-11 both kinds stay amber tomorrow',()=>{
+  const a=page().app;packaged(a,'甲','2026-12-14');addShort(a,'2026-12-14');
+  assert.equal(a.shortRows(false).match(/sStatus soon/g).length,2);assert.equal(a.el('badgeShort').innerHTML,'2');
+});
+test('006-12 section counts exclude urgent and badge ignores tomorrow with urgent',()=>{
+  const a=page().app;addShort(a);packaged(a,'甲','2026-12-13');packaged(a);addShort(a,'2026-12-14');
+  assert.deepEqual(a.shortRows(false).match(/\d+ 项/g),['2 项','1 项','1 项']);assert.equal(a.el('badgeShort').innerHTML,'2');
+});
+test('006-13 v1.4.0 read twice without migration writes, old history and reminders preserved',()=>{
+  const p=legacyPage().reload();assert.equal(p.data.store_short_v1,JSON.stringify(legacyShort()));
+  assert.equal(JSON.stringify(p.app.shortData),JSON.stringify(legacyShort()));assert.match(p.app.shortRows(false),/开封物料.*饼干/);
+  p.app.shortHistory('');assert.match(p.app.el('shortModal').innerHTML,/日期修正.*改为 饼干.*2026-12-09/);
+});
+test('006-14 legacy conversion requires explicit production date; identity and reminders survive',()=>{
+  const p=legacyPage(),a=p.app;fakeShortName(a,'饼干');a.shortEdit(32);a.switchShortKind('packaged');
+  a.shortSaveForm(a.shortForm);assert.equal(a.shortCheck,null);assert.equal(a.shortForm.productionDate,'');
+  a.shortForm.productionDate='2025-12-01';a.shortSaveForm(a.shortForm);digits(a,'1213');a.confirmShort();
+  const r=p.reload().app.findShort(32);assert.equal(r.productionDate,'2025-12-01');assert.ok(!('openedDate' in r));
+  assert.equal(r.createdAt,initial-1000);assert.equal(r.reminderState.pre,'2026-12-12');
+});
+test('006-15 category alone requires code even with equal dates',()=>{
+  const a=legacyPage().app,r=a.findShort(32);a.shortSaveForm({...r,category:'packaged',productionDate:r.openedDate});
+  assert.equal(a.shortScreen,'verify');digits(a,'0000');a.confirmShort();assert.equal(a.findShort(32),r);
+  assert.equal(a.shortData.history.length,4);
+});
+test('006-16 historical before/after and processing carry independent date fields',()=>{
+  const p=page(),a=p.app,r=packaged(a);
+  a.shortSaveForm({...r,category:'opened',openedDate:'2026-12-12'});digits(a,'1213');a.confirmShort();
+  const h=p.reload().app.shortData.history[0];assert.equal(h.category,'packaged');assert.equal(h.productionDate,r.productionDate);
+  assert.equal(h.after.category,'opened');assert.equal(h.after.openedDate,'2026-12-12');assert.ok(!('productionDate' in h.after));
+  a.shortHistory('');assert.match(a.el('shortModal').innerHTML,/分类修正.*生产日期.*改为.*开封日期/);
+});
+test('006-17 undo correction and deletion restore exact packaged row',()=>{
+  const a=page().app,r=packaged(a);a.shortSaveForm({...r,productionDate:'2025-02-14'});digits(a,'1213');a.confirmShort();
+  a.undoShort();assert.equal(JSON.stringify(a.findShort(r.id)),JSON.stringify(r));
+  processOne(a,r.id,'remove');assert.equal(a.shortData.history[0].productionDate,r.productionDate);
+  a.undoShort();assert.equal(a.findShort(r.id).category,'packaged');assert.equal(a.shortData.history.length,0);
+});
+test('006-18 pre-close and closing gate aggregate both groups',()=>{
+  const p=shift(17,29),a=p.app,r=addShort(a),b=packaged(a,'商品','2026-12-13');
+  p.jump(minute);assert.deepEqual(p.keys(),[dueClip]);assert.match(a.shortRows(true),/开封日期.*生产日期/);
+  p.jump(60*minute);a.confirmAllScrapped();assert.ok(a.closeState.active);
+  processOne(a,r.id);a.confirmAllScrapped();assert.ok(a.closeState.active);
+  processOne(a,b.id);a.confirmAllScrapped();assert.ok(!a.closeState.active);
+});
+test('006-19 future rows of both kinds survive closing',()=>{
+  const p=shift(18,29),a=p.app;packaged(a);addShort(a,'2026-12-14');p.jump(minute);a.confirmAllScrapped();
+  assert.deepEqual(Array.from(p.reload().app.shortData.items,r=>r.category),['packaged','opened']);
+});
+test('006-20 midnight and reload move tomorrow to urgent without duplication',()=>{
+  const p=page();packaged(p.app,'物料','2026-12-14');p.jump(dayMs);
+  const a=p.reload().app;assert.match(a.shortRows(false),/需立即处理.*预包装商品.*生产日期/);
+  assert.equal(a.shortSummary().due,1);assert.equal(a.shortSummary().tomorrow,0);
+});
+test('006-21 many rows, escaped long name, stable render, full years, empty sections',()=>{
+  const p=page(),a=p.app;a.switchTab('short');assert.doesNotMatch(a.shortRows(false),/group-header/);
+  for(let i=0;i<100;i++)packaged(a,'<a>'.repeat(20),'2027-01-02');
+  const s=a.shortRows(false);assert.match(s,/100 项.*&lt;a&gt;.*2026-11-01.*2027-01-02/);
+  assert.doesNotMatch(s,/需立即处理|开封物料/);const cached=a.lastContentSig;p.jump(minute);assert.equal(a.lastContentSig,cached);
+});
+test('006-22 scroll and DOM replacement cancel touch, fresh tap accepted',()=>{
+  const p=page(),a=p.app;let clicks=0;
+  const button={tagName:'BUTTON',parentNode:{className:'sUI'},click(){clicks++}};
+  const t={clientX:1,clientY:1,identifier:2};
+  const send=(k,target,touches)=>p.handlers[k].forEach(f=>f({target,touches,changedTouches:[t],cancelable:true,preventDefault(){}}));
+  a.document.elementFromPoint=()=>button;
+  send('touchstart',button,[t]);send('touchmove',button,[{...t,clientY:40}]);send('touchend',button,[]);
+  a.document.elementFromPoint=()=>({...button});send('touchstart',button,[t]);send('touchend',button,[]);
+  assert.equal(clicks,0);a.document.elementFromPoint=()=>button;send('touchstart',button,[t]);send('touchend',button,[]);
+  assert.equal(clicks,1);
+});

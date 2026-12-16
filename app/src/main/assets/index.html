@@ -641,6 +641,33 @@
   .sStatus.due { background:#FEE2E2; color:#B91C1C; }
   .sStatus.soon { background:#FEF3C7; color:#994800; }
   .sMeta { color:#566864; font-size:13px; margin:9px 0 12px; line-height:1.5; word-break:normal; }
+  .sGroup.group-header { margin:0 2px 6px; padding:0; min-height:20px; }
+  .sGroup .group-title { font-size:15px; }
+  .sGroup .group-count { font-size:13px; }
+  .sBatch + .sGroup { margin-top:12px; }
+  .sBatch.opened strong, .group-title.opened, .sKind.opened { color:#146B55; }
+  .sBatch.packaged strong, .group-title.packaged, .sKind.packaged { color:#285A91; }
+  .group-dot.opened { background:#146B55; }
+  .group-dot.packaged { background:#285A91; }
+  .sUI .sBatch { padding:8px 11px; margin:0 0 7px; border-radius:12px; }
+  .sBatch.opened { border-color:#B7D8CA; }
+  .sBatch.packaged { border-color:#BDD4EC; }
+  .sDetail { margin-top:4px; font-size:14px; line-height:21px; color:#3B4D49; }
+  .sDetail button { -webkit-flex:none; flex:none; width:64px; }
+  .sKind { display:inline-block; font-size:13px; padding:3px 6px; border-radius:6px; font-weight:bold; }
+  .sRow .sKind { -webkit-flex:none; flex:none; }
+  .sKind.opened { background:#E0F3EA; }
+  .sKind.packaged { background:#E6F1FC; }
+  .sSegment { padding:3px; background:#EDF2F0; border-radius:12px; }
+  .sSegment button { color:#566864; border-color:transparent; background:transparent; }
+  .sSegment .opened[aria-pressed="true"] { background:white; border-color:#B7D8CA; color:#146B55; }
+  .sSegment .packaged[aria-pressed="true"] { background:white; border-color:#BDD4EC; color:#285A91; }
+  @media (max-width:360px) {
+    .sDetail button { width:48px; }
+    .sDetail { font-size:13px; }
+    .sUI .sBatch { padding:7px; }
+    .sRow .sKind { margin-left:4px; padding:3px; }
+  }
   .sEmpty { text-align:center; color:#566864; padding:48px 0; }
   .sUI label { display:block; margin:14px 0 6px; color:#3B4D49; }
   .sUI .sDate, #shortName { width:100%; text-align:left; padding:10px; font-size:16px; }
@@ -670,7 +697,7 @@
       <div class="brand-wrap">
         <div class="brand-line">
           <span class="brand-title">门店效期计时器</span>
-          <span class="ver-tag" id="verTag">v1.4.0</span>
+          <span class="ver-tag" id="verTag">v1.4.1</span>
         </div>
         <div class="clock-text" id="clockText">--:--:--</div>
       </div>
@@ -3405,9 +3432,30 @@
     return t.getUTCFullYear() === y && t.getUTCMonth() === m-1 && t.getUTCDate() === d ?
       t.getTime()/86400000 : NaN;
   }
+  // 旧快照缺少分类，按原开封语义读取，不批量回写。
+  function shortKind(r) {
+    return typeof r.category === 'undefined' ? 'opened' : r.category;
+  }
+  function shortKindName(kind) { return kind === 'packaged' ? '预包装商品' : '开封物料'; }
+  function shortField(r) { return shortKind(r) === 'packaged' ? 'productionDate' : 'openedDate'; }
+  function shortStart(r) { return r[shortField(r)]; }
+  function shortStartLabel(r) { return shortKind(r) === 'packaged' ? '生产日期' : '开封日期'; }
+  function shortChanged(a,b) {
+    return shortKind(a) !== shortKind(b) || shortStart(a) !== shortStart(b) || a.expiryDate !== b.expiryDate;
+  }
+  // 新增、修正和历史快照只存所属类别的起始日期。
+  function setShortDates(target,source) {
+    target.category = shortKind(source);
+    delete target.openedDate;
+    delete target.productionDate;
+    target[shortField(source)] = shortStart(source);
+    target.expiryDate = source.expiryDate;
+    return target;
+  }
   function validShort(r) {
     return r && typeof r.name === 'string' && trimStr(r.name) &&
-      dayNo(r.openedDate) <= dayNo(r.expiryDate);
+      (shortKind(r) === 'opened' || shortKind(r) === 'packaged') &&
+      dayNo(shortStart(r)) <= dayNo(r.expiryDate);
   }
   function shortCopy(r) { return JSON.parse(JSON.stringify(r)); }
   function retryShort() {
@@ -3486,19 +3534,21 @@
   function shortSaveForm(form) {
     form.name = trimStr(form.name);
     if (!form.name) return showToast('请填写物料名称');
-    if (!isFinite(dayNo(form.openedDate)) || !isFinite(dayNo(form.expiryDate))) return showToast('请选择有效日期');
-    if (form.openedDate > todayShort()) return showToast('开封日期不能晚于今天');
-    if (form.expiryDate < form.openedDate) return showToast('到期日期不能早于开封日期');
+    var start = shortStart(form), label = shortStartLabel(form);
+    if (!isFinite(dayNo(start))) return showToast('请选择有效的'+label);
+    if (start > todayShort()) return showToast(label+'不能晚于今天');
+    if (!validShort(form)) return showToast(form.expiryDate < start && isFinite(dayNo(form.expiryDate)) ?
+      '到期日期不能早于'+label : '请选择有效的到期日期');
     var old = findShort(form.id);
     if (form.id && !old) return;
-    if (old && (form.openedDate !== old.openedDate || form.expiryDate !== old.expiryDate)) {
+    if (old && shortChanged(form,old)) {
       verifyShort(old.id,'edit',form);
       return;
     }
     var now = Date.now(), next = shortCopy(shortData);
     if (!old) {
-      next.items.push({id:++next.seq, name:form.name, openedDate:form.openedDate,
-        expiryDate:form.expiryDate, createdAt:now, updatedAt:now, reminderState:{}});
+      next.items.push(setShortDates({id:++next.seq, name:form.name,
+        createdAt:now, updatedAt:now, reminderState:{}},form));
     } else {
       var r = next.items[shortData.items.indexOf(old)];
       r.name = form.name;
@@ -3518,7 +3568,9 @@
     ['1','2','3','4','5','6','7','8','9','清空','0','退格'].forEach(function(k) {
       keys += sb(k,"shortKey('"+k+"')");
     });
-    shortDialog('verify',shortLabels[type]+' · '+escapeHtml(r.name),
+    var changedKind = form && shortKind(form) !== shortKind(r);
+    shortDialog('verify',(changedKind ? '分类修正' : shortLabels[type])+' · '+escapeHtml(form ? form.name : r.name),
+      shortDates(form || r)+
       '<b>请输入今日日期（月日）</b><div class="digits">'+boxes+'</div><div id="codeHint"></div>'+
       '<div class="keypad">'+keys+'</div>',sb('取消','finishShort()')+
       '<button class="sMain" id="shortOK" disabled onclick="confirmShort()">确认处理</button>');
@@ -3544,17 +3596,15 @@
     var r = findShort(q.id), form = q.form;
     if (!r || (q.type === 'used' && r.expiryDate < day)) return;
     var next = shortCopy(shortData), i = shortData.items.indexOf(r);
-    var entry = {id:++next.seq, itemId:r.id, name:r.name, openedDate:r.openedDate,
-      expiryDate:r.expiryDate, day:day, processedAt:now, type:q.type, delta:dayNo(day)-dayNo(r.expiryDate)};
+    var entry = setShortDates({id:++next.seq, itemId:r.id, name:r.name,
+      day:day, processedAt:now, type:q.type, delta:dayNo(day)-dayNo(r.expiryDate)},r);
     if (q.type === 'edit') {
-      if (!validShort(form) || form.openedDate > day || form.id !== r.id) return;
-      var edited = next.items[i];
+      if (!validShort(form) || shortStart(form) > day || form.id !== r.id) return;
+      var edited = setShortDates(next.items[i],form);
       edited.name = form.name;
-      edited.openedDate = form.openedDate;
-      edited.expiryDate = form.expiryDate;
       edited.updatedAt = now;
       if (edited.expiryDate !== r.expiryDate) edited.reminderState = {};
-      entry.after = {name:edited.name, openedDate:edited.openedDate, expiryDate:edited.expiryDate};
+      entry.after = setShortDates({name:edited.name},edited);
     } else next.items.splice(i,1);
     next.history.unshift(entry);
     if (!saveShort(next)) return;
@@ -3604,34 +3654,74 @@
     render();
   }
   function shortDates(r) {
-    return '<div class="sMeta">开封 '+escapeHtml(r.openedDate)+'　到期 '+escapeHtml(r.expiryDate)+'</div>';
+    var kind = shortKind(r);
+    return '<div class="sMeta"><b class="sKind '+kind+'">'+shortKindName(kind)+'</b>'+
+      '<div>'+shortStartLabel(r)+' '+escapeHtml(shortStart(r))+'　到期日期 '+escapeHtml(r.expiryDate)+'</div></div>';
+  }
+  function shortCard(r,day,review) {
+    var kind = shortKind(r), start = shortStart(r), year = day.slice(0,4);
+    var left = dayNo(r.expiryDate)-dayNo(day);
+    var label = left<0 ? '已到期' : left===0 ? '今日到期' : left===1 ? '明日到期' : '剩余 '+left+' 天';
+    var color = left<0 ? 'late' : left===0 ? 'due' : left===1 ? 'soon' : '';
+    var offset = start.slice(0,4)===year && r.expiryDate.slice(0,4)===year ? 5 : 0;
+    var buttons = '';
+    if (!review || left<=0) {
+      if (!review || closeState.active) buttons += sb('编辑','shortEdit('+r.id+')');
+      buttons += sb('处理','shortHandle('+r.id+')','sMain');
+    }
+    return '<div class="sCard sBatch '+kind+'"><div class="sRow"><strong>'+escapeHtml(r.name)+'</strong>'+
+      (review || left<=0 ? '<span class="sKind '+kind+'">'+shortKindName(kind)+'</span>' : '')+
+      '<b class="sStatus '+color+'">'+label+'</b></div>'+
+      '<div class="sRow sDetail"><div><div>'+shortStartLabel(r)+'　'+start.slice(offset)+'</div>'+
+      '<div>到期日期　'+r.expiryDate.slice(offset)+'</div></div>'+buttons+'</div></div>';
   }
   function shortRows(review) {
     if (shortError) return '<p>'+shortError+'</p>'+sb('重新读取','retryShort()');
     var summary = shortSummary(), html = shortData.damaged.length ? '<p>部分记录异常，已隔离保留</p>' : '';
+    var groups = {urgent:[],opened:[],packaged:[]};
+    // 只分发一次，保持 shortSummary 的到期顺序与去重角标。
     summary.rows.forEach(function(r) {
-      var left = dayNo(r.expiryDate)-dayNo(summary.day);
-      if (review && left > 1) return;
-      var label = left<0 ? '已到期' : left===0 ? '今日到期' : left===1 ? '明日到期' : '剩余 '+left+' 天';
-      var color = left<0 ? 'late' : left===0 ? 'due' : left===1 ? 'soon' : '';
-      html += '<div class="sCard"><div class="sRow"><strong>'+escapeHtml(r.name)+'</strong>'+
-        '<b class="sStatus '+color+'">'+label+'</b></div>'+shortDates(r);
-      if (!review || left<=0) html += '<div class="sRow">'+(review && !closeState.active ? '' : sb('编辑','shortEdit('+r.id+')'))+
-        sb('处理','shortHandle('+r.id+')','sMain')+'</div>';
-      html += '</div>';
+      if (review) {
+        if (dayNo(r.expiryDate)-dayNo(summary.day)<=1) html += shortCard(r,summary.day,true);
+      } else {
+        groups[r.expiryDate<=summary.day ? 'urgent' : shortKind(r)].push(r);
+      }
+    });
+    if (!review) ['urgent','opened','packaged'].forEach(function(kind) {
+      var rows = groups[kind];
+      if (!rows.length) return;
+      var title = kind==='urgent' ? '需立即处理' : shortKindName(kind);
+      html += '<div class="group-header sGroup '+kind+'"><div class="group-left">'+
+        '<span class="group-dot '+kind+'"></span><span class="group-title '+kind+'">'+title+'</span></div>'+
+        '<span class="group-count">'+rows.length+' 项</span></div>';
+      rows.forEach(function(r) { html += shortCard(r,summary.day,false); });
     });
     return html || '<div class="sEmpty">暂无短保物料</div>';
   }
   function shortEdit(id) {
     var r = findShort(id);
-    shortForm = r ? shortCopy(r) : {id:0,name:'',openedDate:todayShort(),expiryDate:''};
+    shortForm = r ? shortCopy(r) : {id:0,name:'',category:'opened',openedDate:todayShort(),expiryDate:''};
+    shortEditor();
+  }
+  function switchShortKind(kind) {
+    if (!shortForm || shortKind(shortForm)===kind || (kind!=='opened' && kind!=='packaged')) return;
+    shortForm.name = el('shortName').value;
+    delete shortForm.openedDate;
+    delete shortForm.productionDate;
+    shortForm.category = kind;
+    shortForm[shortField(shortForm)] = '';
     shortEditor();
   }
   function shortEditor() {
-    var f = shortForm;
+    var f = shortForm, segment = '';
+    ['opened','packaged'].forEach(function(kind) {
+      segment += '<button class="'+kind+'" aria-pressed="'+(shortKind(f)===kind)+
+        '" onclick="switchShortKind(\''+kind+'\')">'+shortKindName(kind)+'</button>';
+    });
     shortDialog('form',f.id ? '编辑物料' : '新增物料',
+      '<div class="sRow sSegment">'+segment+'</div>'+
       '<label for="shortName">物料名称</label><input id="shortName" type="text" value="'+escapeHtml(f.name)+'">'+
-      '<label>开封日期</label>'+sb(f.openedDate,"pickShort('openedDate')",'sDate')+
+      '<label>'+shortStartLabel(f)+'</label>'+sb(shortStart(f) || '选择日期',"pickShort('"+shortField(f)+"')",'sDate')+
       '<label>到期日期</label>'+sb(f.expiryDate || '选择日期',"pickShort('expiryDate')",'sDate')+
       (f.id ? sb('录入纠错删除',"verifyShort("+f.id+",'remove')",'sDanger') : ''),
       sb('取消','finishShort()')+sb('保存',"shortForm.name=el('shortName').value;shortSaveForm(shortForm)",'sMain'));
@@ -3654,7 +3744,7 @@
       for (var n=low;n<=high;n++) html += sb(n+'年月日'.charAt(i),'changeShortDate('+i+','+n+')',n===p[i]?'sMain':'');
       html += '</div>';
     }
-    shortDialog('date',shortPick.field==='openedDate'?'开封日期':'到期日期','<div class="sRow">'+html+'</div>',
+    shortDialog('date',shortPick.field==='productionDate'?'生产日期':shortPick.field==='openedDate'?'开封日期':'到期日期','<div class="sRow">'+html+'</div>',
       sb('取消','shortEditor()')+sb('确定','acceptShortDate()','sMain'));
     for (var j=0;j<3;j++) {
       var col = el('sc'+j);
@@ -3684,7 +3774,7 @@
       if (filter && r.type !== filter) return;
       var date = new Date(r.processedAt);
       rows += '<div class="sCard"><div class="sRow"><strong>'+escapeHtml(r.name)+'</strong><b class="sStatus">'+
-        shortLabels[r.type]+'</b></div>'+shortDates(r);
+        (r.type==='edit' && validShort(r.after) && shortKind(r)!==shortKind(r.after) ? '分类修正' : shortLabels[r.type])+'</b></div>'+shortDates(r);
       if (r.type==='edit' && validShort(r.after)) rows += '改为 '+escapeHtml(r.after.name)+shortDates(r.after);
       rows += '<div class="sMeta">'+escapeHtml(r.day)+' '+pad(date.getHours())+':'+pad(date.getMinutes())+
         ' · '+(r.delta===0?'到期当日':(r.delta>0?'到期后':'到期前')+Math.abs(+r.delta)+'天')+'</div></div>';
