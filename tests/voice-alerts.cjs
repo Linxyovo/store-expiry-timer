@@ -518,3 +518,198 @@ test('BUG-001 static: native dispatch, voice events, bounded storage and clock d
   assert.match(java,/System\.currentTimeMillis\(\) - SystemClock\.elapsedRealtime\(\)/);
   for(const event of ['clock-jump','voice-start','voice-end']) assert.ok(java.includes(event));
 });
+
+// v1.4.0 — reuse the real inline script with the same fake clock and bridge.
+const dayMs=1440*minute, dueClip='short_expiry_today', lateClip='short_expiry_overdue';
+function shift(h=8,m=0,time='18:30'){
+  const p=page({},new Date(2026,11,13,h,m).getTime());
+  p.app.closeConfig={enabled:!!time,time:time||'20:00'};
+  p.app.saveAll();
+  return p;
+}
+function addShort(a,expiryDate='2026-12-13',name='粉',openedDate='2026-12-10'){
+  a.shortSaveForm({openedDate,expiryDate,name});
+  return a.shortData.items.at(-1);
+}
+function digits(a,s){ for(const n of s)a.shortKey(n); }
+function processOne(a,id,type='scrap',code='1213'){
+  a.verifyShort(id,type);digits(a,code);a.confirmShort();
+}
+
+test('A old ring inherited, independent volume persistence and resets',()=>{
+  const p=page({store_timer_alarm_vol_v1:'80'}),a=p.app;
+  assert.deepEqual([a.alarmVolume,a.voiceVolume],[80,100]);
+  const calls=[];
+  a.AndroidBridge.setVoiceVolume=v=>calls.push(['v',v]);
+  a.AndroidBridge.setAlarmVolume=v=>calls.push(['r',v]);
+  a.onVoiceVolChange(50);a.resetAlarmVol();
+  assert.deepEqual(calls,[['v',50],['r',100]]);
+  const b=p.reload().app;
+  assert.deepEqual([b.alarmVolume,b.voiceVolume],[100,50]);
+  b.onAlarmVolChange(80);b.resetVoiceVol();
+  assert.deepEqual([b.alarmVolume,b.voiceVolume],[80,100]);
+});
+test('A native static: volume guard uses active channel, watchdog on handoff and failure',()=>{
+  assert.match(java,/!voiceToken.isEmpty\(\) \|\| previewVoice\) \? voiceVolumePercent : alarmVolumePercent/);
+  assert.match(java,/if \(previewing \|\| alarmActive \|\| !voiceToken.isEmpty\(\)\) \{\s*target = calcAlarmTargetVolume/);
+  assert.match(java,/if \(mediaPlayer == null\) \{\s*raiseVolumeForAlarm\(\);\s*if \(!startPlayer/);
+  assert.match(java,/if \(wasBusy && alarmActive\) alarmWatchdog/);
+  assert.match(java,/if \(savedVolume < 0\) \{\s*savedVolume = audioManager/);
+});
+test('A native static: preview timeout, completion, error, release and real alert priority',()=>{
+  assert.match(java,/previewInternal\(String key, boolean voice\) \{\s*if \(!initialized \|\| alarmActive \|\| !voiceToken.isEmpty\(\)\) return;/);
+  assert.match(java,/endPreview\(\) \{\s*if \(!previewing\) return;\s*cancelPreview\(\);\s*restoreVolume/);
+  assert.equal(java.match(/if \(player == mediaPlayer\) endPreview/g).length,2);
+  assert.match(java,/postDelayed\(previewTimeout/);
+  assert.match(java,/cancelPreview\(\);\s*boolean alreadyRinging/);
+  for(const clip of [dueClip,lateClip]){
+    assert.ok(java.includes('case "'+clip+'":'));
+    assert.ok(fs.statSync('app/src/main/assets/audio/'+clip+'.mp3').size>1000);
+  }
+});
+test('B strict dates, leap years, month clamp and invalid forms',()=>{
+  const a=page().app;
+  assert.equal(a.dayNo('2028-03-01')-a.dayNo('2028-02-28'),2);
+  assert.equal(a.dayNo('2027-01-01')-a.dayNo('2026-12-31'),1);
+  for(const d of ['2026-02-29','2026-04-31','2026-13-01','',null])addShort(a,d);
+  addShort(a,'2026-12-09'); addShort(a,'2026-12-15','   ');addShort(a,'2026-12-21','粉','2026-12-14');
+  assert.equal(a.shortData.items.length,0);
+  a.shortPick={parts:[2028,1,31]};
+  a.changeShortDate(1,2);assert.equal(a.shortPick.parts[2],29);
+  a.changeShortDate(0,2027);assert.equal(a.shortPick.parts[2],28);
+});
+test('B batches, escaped names, order, late badge, reload and isolated corruption',()=>{
+  const p=page(),a=p.app;
+  for(const d of [16,14,13,12,13])addShort(a,'2026-12-'+d,'<a>');
+  assert.equal(new Set(a.shortData.items.map(x=>x.id)).size,5);
+  assert.deepEqual(Array.from(a.shortSummary().rows,x=>+x.expiryDate.slice(-2)),[12,13,13,14,16]);
+  assert.equal(a.el('badgeShort').innerHTML,'3');assert.ok(a.shortRows().includes('&lt;a&gt;'));
+  a.shortData.items.push(null);a.saveShort(a.shortData);
+  const b=p.reload().app;assert.equal(b.shortData.items.length,5);assert.equal(b.shortData.damaged.length,1);
+});
+test('B transition by local date, no list replacement or writes on stable ticks',()=>{
+  const p=page(),a=p.app;addShort(a,'2026-12-15');a.switchTab('short');
+  const view=a.shortSummary();let count=0;
+  const save=a.localStorage.setItem;a.localStorage.setItem=(k,v)=>{if(k===a.SHORT_KEY) count++;save(k,v)};
+  p.jump(minute);assert.equal(a.shortSummary(),view);assert.equal(count,0);
+  p.jump(dayMs);assert.equal(a.shortSummary().tomorrow,1);
+  p.jump(dayMs);assert.equal(a.shortSummary().due,1);
+  p.jump(dayMs);assert.equal(a.shortSummary().late,1);assert.deepEqual(p.keys(),[lateClip]);
+});
+test('B failed insert and failed history transaction preserve original list',()=>{
+  const a=page().app,r=addShort(a);
+  a.localStorage.setItem=()=>{throw Error('quota')};addShort(a);
+  processOne(a,r.id);assert.equal(a.shortData.items.length,1);assert.equal(a.shortData.history.length,0);
+  assert.match(a.el('toastBar').innerHTML,/失败/);
+});
+test('C incomplete, wrong, clear, backspace, cancel, confirmation and duplicate',()=>{
+  const a=page().app,r=addShort(a);a.verifyShort(r.id,'used');digits(a,'121');a.confirmShort();
+  digits(a,'4');a.confirmShort();assert.equal(a.shortData.items.length,1);
+  a.shortKey('退格');digits(a,'3');assert.equal(a.shortData.history.length,0);
+  a.finishShort();a.verifyShort(r.id,'used');assert.equal(a.shortCheck.code,'');
+  digits(a,'1213');a.confirmShort();a.confirmShort();
+  assert.equal(a.shortData.history.length,1);assert.equal(a.shortData.history[0].type,'used');
+});
+test('C leading zeros and midnight invalidate previous day',()=>{
+  const p=page({},new Date(2027,0,5,23,59).getTime()),a=p.app;
+  const r=addShort(a,'2027-01-08');a.verifyShort(r.id,'used');digits(a,'0105');
+  p.jump(minute);a.confirmShort();assert.equal(a.shortData.items.length,1);
+  digits(a,'0106');a.confirmShort();assert.equal(a.shortData.items.length,0);
+});
+test('C midnight closes verification when the item is missing',()=>{
+  const p=page({},new Date(2027,0,5,23,59).getTime()),a=p.app;
+  const r=addShort(a,'2027-01-08');a.verifyShort(r.id,'used');
+  assert.equal(a.shortScreen,'verify');a.shortData.items.length=0;
+  assert.doesNotThrow(()=>p.jump(minute));
+  assert.equal(a.shortScreen,'');
+});
+test('C late cannot use, correction requires check, undo removes only matching record',()=>{
+  const p=page(),a=p.app,r=addShort(a,'2026-12-12');
+  processOne(a,r.id,'used');assert.equal(a.shortData.history.length,0);
+  processOne(a,r.id,'remove','1212');assert.equal(a.shortData.items.length,1);
+  processOne(a,r.id,'remove');assert.equal(a.shortData.history[0].type,'remove');
+  a.undoShort();a.undoShort();const b=p.reload().app;
+  assert.equal(b.shortData.items.length,1);assert.equal(b.shortData.history.length,0);
+});
+test('D name only, date change before/after, undo and 5s boundary',()=>{
+  const p=page(),a=p.app,r=addShort(a);
+  a.shortSaveForm({...r,name:'改名'});assert.equal(a.findShort(r.id).name,'改名');
+  a.shortSaveForm({...r,expiryDate:'2027-01-05'});a.confirmShort();
+  assert.equal(a.findShort(r.id).expiryDate,r.expiryDate);
+  digits(a,'1213');a.confirmShort();
+  const h=a.shortData.history[0];assert.equal(h.type,'edit');assert.equal(h.after.expiryDate,'2027-01-05');
+  a.undoShort();assert.equal(a.findShort(r.id).expiryDate,r.expiryDate);
+  processOne(a,r.id);p.jump(5000);a.undoShort();assert.equal(a.shortData.items.length,0);
+});
+test('D history filters, 30 calendar dates, active records retained',()=>{
+  const p=page(),a=p.app;
+  processOne(a,addShort(a,undefined,'甲').id,'used');processOne(a,addShort(a,undefined,'乙').id);
+  addShort(a);a.shortHistory('used');assert.ok(!a.el('shortModal').innerHTML.includes('乙'));
+  a.shortHistory('scrap');assert.ok(!a.el('shortModal').innerHTML.includes('甲'));
+  p.jump(29*dayMs);assert.equal(a.shortData.history.length,2);
+  p.jump(dayMs);assert.equal(a.shortData.history.length,0);assert.equal(a.shortData.items.length,1);
+});
+for(const [time,h,m] of [['18:00',16,59],['18:30',17,29],['20:00',18,59]]){
+  test('E aggregated pre-check '+time+' without 18h floor, reload, no extra 30m, new item',()=>{
+    const p=shift(h,m,time),a=p.app;addShort(a);addShort(a);assert.deepEqual(p.keys(),[]);
+    p.jump(minute);assert.deepEqual(p.keys(),[dueClip]);assert.equal(a.closeState.active,false);
+    p.finish();a.hideShort();p.jump(30*minute);assert.equal(p.keys().length,1);
+    const q=p.reload();assert.deepEqual(q.keys(),[]);addShort(q.app);assert.deepEqual(q.keys(),[dueClip]);
+  });
+}
+test('E disabled, schedule changes, missed window restart',()=>{
+  const p=shift(17,45,null),a=p.app;addShort(a);assert.deepEqual(p.keys(),[]);
+  a.closeConfig={enabled:true,time:'18:30'};a.saveAll();
+  const q=p.reload();assert.deepEqual(q.keys(),[dueClip]);q.finish();q.app.hideShort();
+  q.app.closeConfig.time='18:15';q.app.render();assert.equal(q.keys().length,1);
+});
+test('E no due, tomorrow and future survive normal clear',()=>{
+  const p=shift(17,29),a=p.app;addShort(a,'2026-12-14');p.brew('红茶',120,240);
+  p.jump(61*minute);assert.deepEqual(p.keys(),[]);a.confirmAllScrapped();
+  assert.equal(a.shortData.items.length,1);assert.equal(a.brewItems.length+a.expiryItems.length,0);
+});
+test('E closing checks actual list twice, reboot and overdue precedence',()=>{
+  const p=shift(17,29),a=p.app;addShort(a,'2026-12-12');a.hideShort();p.finish();addShort(a);
+  p.jump(minute);p.finish();p.jump(60*minute);assert.deepEqual(p.keys(),[lateClip,lateClip,lateClip]);
+  const b=p.reload().app;b.confirmAllScrapped();assert.ok(b.closeState.active);assert.equal(b.shortScreen,'review');
+  processOne(b,b.shortData.items[0].id);b.confirmAllScrapped();assert.ok(b.closeState.active);
+  processOne(b,b.shortData.items[0].id);b.confirmAllScrapped();assert.equal(b.closeState.active,false);
+});
+test('E simultaneous tea wins, short resumes after completion',()=>{
+  const p=shift(17,29),a=p.app;addShort(a);const b=p.brew();p.jump(minute);
+  assert.deepEqual(p.keys(),[jasmine]);assert.equal(a.shortScreen,'');
+  p.finish();a.completeAlarmTask('brew',b.id);assert.deepEqual(p.keys(),[jasmine,dueClip]);
+});
+test('E high alert preempts short, stale callback ignored',()=>{
+  const p=shift(17,30),a=p.app;addShort(a);const token=p.sound.token,b=p.brew('红茶');
+  p.jump(minute);p.finish(true,token);assert.equal(a.activeVoice.key,black);
+  a.completeAlarmTask('brew',b.id);assert.equal(a.shortScreen,'review');assert.deepEqual(p.keys(),[dueClip,black]);
+});
+
+test('E second batch added during speech waits for handoff',()=>{
+  const p=shift(17,30),a=p.app;addShort(a);a.hideShort();addShort(a,'2026-12-12');
+  assert.deepEqual(p.keys(),[dueClip]);p.finish();
+  assert.deepEqual(p.keys(),[dueClip,lateClip]);p.finish(false);assert.equal(p.sound.ringing,false);
+});
+test('E undo after last closing item blocks final confirmation again',()=>{
+  const p=shift(17,20),a=p.app,r=addShort(a);p.jump(70*minute);
+  processOne(a,r.id);a.openClosingConfirm();a.undoShort();a.confirmAllScrapped();
+  assert.ok(a.closeState.active);assert.equal(a.shortSummary().due,1);assert.equal(a.shortData.history.length,0);
+});
+test('E service restart with pending closing and changed boot count',()=>{
+  const p=shift(17,20),a=p.app;addShort(a);p.jump(70*minute);
+  a.closeState.triggeredBootCount=1;a.saveAll();
+  const b=p.reload().app;b.AndroidBridge.getBootCount=()=>2;b.readBridgeStartupInfo();b.render();
+  assert.ok(b.closeState.active);b.confirmAllScrapped();assert.ok(b.closeState.active);
+});
+test('E late at midnight cannot use even with new valid code',()=>{
+  const p=shift(23,59,null),a=p.app,r=addShort(a);a.verifyShort(r.id,'used');digits(a,'1213');
+  p.jump(minute);digits(a,'1214');a.confirmShort();assert.equal(a.shortData.items.length,1);
+  assert.equal(a.shortSummary().late,1);assert.deepEqual(p.keys(),[lateClip]);
+});
+test('F short list never changes brew ball countdown, expiry or final warning',()=>{
+  const p=shift(17,29),a=p.app,states=[];a.updateBall=(...args)=>states.push(args);
+  p.brew('茉莉',8,240);p.brew('红茶',12,240);a.switchTab('short');addShort(a);
+  p.jump(minute);assert.match(states.at(-1)[0],/07:00/);assert.equal(a.expiryItems.length,2);
+  p.pearl(4);a.render();assert.ok(a.isUltimatumLocked);assert.equal(a.shortScreen,'');assert.ok(p.sound.ringing);
+});

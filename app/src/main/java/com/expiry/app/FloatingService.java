@@ -45,7 +45,7 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 /**
- * 门店效期计时器 v1.3.1 悬浮窗核心服务。
+ * 门店效期计时器 v1.4.0 悬浮窗核心服务。
  * - 常驻悬浮球（不缩边、不半透明），可拖动、动态缩放，单击展开/收起面板
  * - 面板收起时 View.GONE + NOT_FOCUSABLE|NOT_TOUCHABLE，WebView 后台继续计时
  * - 支持自动弹窗 & 最后 5 分钟最终通牒强制锁屏弹窗（未确认废弃前禁止收起）
@@ -87,6 +87,11 @@ public class FloatingService extends Service {
     private boolean alarmActive = false;
     private String alarmRingKey = "default";
     private int alarmVolumePercent = 100;
+    private int voiceVolumePercent = 100;
+    private boolean previewing, previewVoice;
+    private final Runnable previewTimeout = new Runnable() {
+        @Override public void run() { endPreview(); }
+    };
     private int savedVolume = -1;
     private long lastToneFallbackAt = 0;
 
@@ -271,16 +276,17 @@ public class FloatingService extends Service {
     private int calcAlarmTargetVolume() {
         if (audioManager == null) return 0;
         int maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        return Math.round(maxVol * (alarmVolumePercent / 100f));
+        int percent = (!voiceToken.isEmpty() || previewVoice) ? voiceVolumePercent : alarmVolumePercent;
+        return Math.round(maxVol * (percent / 100f));
     }
 
     private void enforceVolumeLock(boolean fromObserver) {
         if (audioManager == null || isSelfChangingVolume) return;
-        if (!volumeKeyLocked && !alarmActive && voiceToken.isEmpty()) return;
+        if (!volumeKeyLocked && !previewing && !alarmActive && voiceToken.isEmpty()) return;
         try {
             int current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
             int target;
-            if (alarmActive || !voiceToken.isEmpty()) {
+            if (previewing || alarmActive || !voiceToken.isEmpty()) {
                 target = calcAlarmTargetVolume();
             } else {
                 if (lockedVolumeTarget < 0) {
@@ -670,6 +676,8 @@ public class FloatingService extends Service {
             case "jasmine_brew_done":
             case "blacktea_brew_done":
             case "generic_brew_done":
+            case "short_expiry_today":
+            case "short_expiry_overdue":
             case "generic_expiry_alert":
             case "pearl_prepare":
             case "pearl_discard":
@@ -729,6 +737,8 @@ public class FloatingService extends Service {
     private void setVoiceInternal(String token, String key, final long deadline, boolean alarmNeeded) {
         if (!initialized) return;
         if (!voiceToken.isEmpty() && voiceToken.equals(token)) return;
+        if (previewing && token.isEmpty()) return;
+        cancelPreview();
         boolean wasBusy = !voiceToken.isEmpty();
         clearVoice();
         if (!alarmNeeded && alarmActive) stopAlarmInternal();
@@ -796,8 +806,9 @@ public class FloatingService extends Service {
         releasePlayer();
         AssetFileDescriptor afd = null;
         try {
-            afd = getAssets().openFd(resolveAudioAsset(key));
+            afd = getAssets().openFd(previewVoice ? voiceAsset("generic_brew_done") : resolveAudioAsset(key));
             final MediaPlayer mp = new MediaPlayer();
+            mediaPlayer = mp;
             mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
             mp.setVolume(1.0f, 1.0f);
             mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
@@ -827,13 +838,18 @@ public class FloatingService extends Service {
                 mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
                     @Override
                     public void onCompletion(MediaPlayer player) {
-                        if (player == mediaPlayer && !alarmActive) releasePlayer();
+                        if (player == mediaPlayer) endPreview();
+                    }
+                });
+                mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                    @Override public boolean onError(MediaPlayer player, int what, int extra) {
+                        if (player == mediaPlayer) endPreview();
+                        return true;
                     }
                 });
             }
             mp.prepare();
             mp.start();
-            mediaPlayer = mp;
             return true;
         } catch (Exception e) {
             releasePlayer();
@@ -872,6 +888,7 @@ public class FloatingService extends Service {
     private void alarmWatchdog() {
         if (!alarmActive || !voiceToken.isEmpty()) return;
         if (mediaPlayer == null) {
+            raiseVolumeForAlarm();
             if (!startPlayer(alarmRingKey, true)) playToneFallback();
             return;
         }
@@ -925,6 +942,7 @@ public class FloatingService extends Service {
     private void playAlarmInternal(String key, String toastMsg) {
         if (!initialized) return;
         if (key == null || key.length() == 0) key = "default";
+        cancelPreview();
         boolean alreadyRinging = alarmActive && key.equals(alarmRingKey) && mediaPlayer != null;
         alarmActive = true;
         alarmRingKey = key;
@@ -938,17 +956,35 @@ public class FloatingService extends Service {
     }
 
     private void stopAlarmInternal() {
+        cancelPreview();
         alarmActive = false;
         releasePlayer();
         stopFallbackTone();
         if (voiceToken.isEmpty()) restoreVolume();
     }
 
-    private void previewInternal(String key) {
-        // 试听不得覆盖正在播放的语音或提醒。
+    // 正式提醒接管试听时沿用最早保存的系统音量。
+    private void cancelPreview() {
+        if (!previewing) return;
+        mainHandler.removeCallbacks(previewTimeout);
+        previewing = previewVoice = false;
+        releasePlayer();
+    }
+
+    private void endPreview() {
+        if (!previewing) return;
+        cancelPreview();
+        restoreVolume();
+    }
+
+    private void previewInternal(String key, boolean voice) {
         if (!initialized || alarmActive || !voiceToken.isEmpty()) return;
-        stopAlarmInternal();
-        if (!startPlayer(key, false)) playToneFallback();
+        cancelPreview();
+        previewing = true;
+        previewVoice = voice;
+        raiseVolumeForAlarm();
+        mainHandler.postDelayed(previewTimeout, 15000);
+        if (!startPlayer(key, false)) endPreview();
     }
 
     // ===================== JS 桥 =====================
@@ -1023,11 +1059,28 @@ public class FloatingService extends Service {
         }
 
         @JavascriptInterface
+        public void previewVoice() {
+            mainHandler.post(new Runnable() {
+                @Override public void run() { previewInternal("", true); }
+            });
+        }
+
+        @JavascriptInterface
+        public void setVoiceVolume(final int percent) {
+            mainHandler.post(new Runnable() {
+                @Override public void run() {
+                    voiceVolumePercent = Math.max(50, Math.min(100, percent));
+                    if (!voiceToken.isEmpty() || previewVoice) setStreamVolumeSafe(calcAlarmTargetVolume());
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void previewRingtone(final String ringKey) {
             mainHandler.post(new Runnable() {
                 @Override
                 public void run() {
-                    previewInternal(ringKey);
+                    previewInternal(ringKey, false);
                 }
             });
         }
@@ -1037,7 +1090,7 @@ public class FloatingService extends Service {
             mainHandler.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (!alarmActive) releasePlayer();
+                    endPreview();
                 }
             });
         }
@@ -1059,7 +1112,7 @@ public class FloatingService extends Service {
                 public void run() {
                     int clamped = Math.max(50, Math.min(100, percent));
                     alarmVolumePercent = clamped;
-                    if (alarmActive || !voiceToken.isEmpty()) {
+                    if (previewing || alarmActive || !voiceToken.isEmpty()) {
                         setStreamVolumeSafe(calcAlarmTargetVolume());
                     }
                 }
@@ -1143,7 +1196,7 @@ public class FloatingService extends Service {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.3.1";
+            return "1.4.0";
         }
     }
 
