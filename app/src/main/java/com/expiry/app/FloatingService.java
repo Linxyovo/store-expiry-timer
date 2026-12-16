@@ -23,6 +23,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -44,7 +45,7 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 /**
- * 门店效期计时器 v1.3.0 悬浮窗核心服务。
+ * 门店效期计时器 v1.3.1 悬浮窗核心服务。
  * - 常驻悬浮球（不缩边、不半透明），可拖动、动态缩放，单击展开/收起面板
  * - 面板收起时 View.GONE + NOT_FOCUSABLE|NOT_TOUCHABLE，WebView 后台继续计时
  * - 支持自动弹窗 & 最后 5 分钟最终通牒强制锁屏弹窗（未确认废弃前禁止收起）
@@ -98,9 +99,35 @@ public class FloatingService extends Service {
     private long serviceStartId = 0;
     private boolean startedFromBoot = false;
 
+    // 主线程更新，WebView 桥接线程只读。窗口变化无需等待 JS 的异步回调。
+    private volatile int brewPanelEpoch = -1;
+    private int panelSequence;
+    private long panelShownAt;
+    private long lastClockOffset = Long.MIN_VALUE;
+
+    // 私有环形记录。apply 异步落盘，诊断失败不影响计时和声音。
+    private synchronized void traceBrew(String event) {
+        try {
+            SharedPreferences log = getSharedPreferences("brew_trace", MODE_PRIVATE);
+            long seq = log.getLong("seq", 0) + 1;
+            String row = seq + " " + System.currentTimeMillis() + " " + SystemClock.elapsedRealtime()
+                + " " + event.substring(0, Math.min(160, event.length()));
+            log.edit().putLong("seq", seq).putString("r" + (seq % 128), row).apply();
+        } catch (RuntimeException ignored) {}
+    }
+
+    private void checkClockOffset() {
+        long offset = System.currentTimeMillis() - SystemClock.elapsedRealtime();
+        if (lastClockOffset != Long.MIN_VALUE && Math.abs(offset - lastClockOffset) >= 2000) {
+            traceBrew("clock-jump ms=" + (offset - lastClockOffset));
+        }
+        lastClockOffset = offset;
+    }
+
     private final Runnable tickRunnable = new Runnable() {
         @Override
         public void run() {
+            checkClockOffset();
             // 原生心跳：防止部分 WebView 在隐藏状态下节流 JS 定时器
             if (webView != null) {
                 try {
@@ -117,6 +144,20 @@ public class FloatingService extends Service {
     private class PanelContainer extends FrameLayout {
         public PanelContainer(Context context) {
             super(context);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN && isPanelShowing) {
+                // 不把展开前已开始的手势授权给新面板，仍由 WebView 正常分发。
+                // 连续正常按下共享窗口代次，避免后一指的 DOWN 抢先使前一次 UP 失效。
+                if (event.getDownTime() < panelShownAt) brewPanelEpoch = -1;
+                else if (brewPanelEpoch < 0) brewPanelEpoch = ++panelSequence;
+            } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
+                brewPanelEpoch = -1;
+            }
+            return super.dispatchTouchEvent(event);
         }
 
         @Override
@@ -151,6 +192,8 @@ public class FloatingService extends Service {
         super.onCreate();
         mainHandler = new Handler(Looper.getMainLooper());
         serviceStartId = System.currentTimeMillis();
+        traceBrew("service-start");
+        checkClockOffset();
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         if (audioManager != null) {
             try {
@@ -574,6 +617,9 @@ public class FloatingService extends Service {
 
     private void showPanel() {
         if (panelView == null) return;
+        panelShownAt = SystemClock.uptimeMillis();
+        brewPanelEpoch = ++panelSequence;
+        traceBrew("panel-show epoch=" + brewPanelEpoch);
         panelView.setVisibility(View.VISIBLE);
         panelParams.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
         try {
@@ -594,6 +640,8 @@ public class FloatingService extends Service {
             Toast.makeText(getApplicationContext(), "存在最终通牒物料，请确认废弃处理后再收起", Toast.LENGTH_SHORT).show();
             return;
         }
+        brewPanelEpoch = -1;
+        traceBrew("panel-hide");
         panelView.setVisibility(View.GONE);
         panelParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         try {
@@ -658,12 +706,14 @@ public class FloatingService extends Service {
     }
 
     private void clearVoice() {
+        if (voicePlayer != null) traceBrew("voice-end interrupted " + voiceToken);
         mainHandler.removeCallbacks(voiceHandoffTimeout);
         releaseVoicePlayer();
         voiceToken = "";
     }
 
     private void finishVoice(boolean success) {
+        traceBrew("voice-end success=" + success + " " + voiceToken);
         releaseVoicePlayer();
         mainHandler.postDelayed(voiceHandoffTimeout, 1500);
         try {
@@ -706,6 +756,7 @@ public class FloatingService extends Service {
                     }
                     try {
                         player.start();
+                        traceBrew("voice-start " + voiceToken);
                     } catch (Exception e) {
                         Log.w("TimerVoice", "Start failed: " + voiceToken, e);
                         finishVoice(false);
@@ -909,6 +960,16 @@ public class FloatingService extends Service {
 
     public class JsBridge {
         @JavascriptInterface
+        public int brewPanelEpoch() {
+            return brewPanelEpoch;
+        }
+
+        @JavascriptInterface
+        public void brewTrace(String event) {
+            traceBrew(event);
+        }
+
+        @JavascriptInterface
         public void closePanel() {
             mainHandler.post(new Runnable() {
                 @Override
@@ -1082,7 +1143,7 @@ public class FloatingService extends Service {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.3.0";
+            return "1.3.1";
         }
     }
 

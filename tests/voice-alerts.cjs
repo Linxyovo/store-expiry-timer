@@ -12,7 +12,7 @@ const jasmine = 'jasmine_brew_done', black = 'blacktea_brew_done', generic = 'ge
 const prepare = 'pearl_prepare', discard = 'pearl_discard', expiry = 'generic_expiry_alert';
 
 function page(data = {}, now = initial) {
-  const dom = {};
+  const dom = {}, handlers = {}, trace = [];
   for (const [,id] of html.split('<script>')[0].matchAll(/\bid="([^"]+)"/g)) {
     dom[id] = {className:'', style:{}, setAttribute(){}, innerHTML:''};
   }
@@ -22,10 +22,13 @@ function page(data = {}, now = initial) {
       constructor(...args){super(...(args.length ? args : [now]));}
       static now(){return now;}
     },
-    document: {getElementById:id=>dom[id] || null, addEventListener(){}},
+    document: {getElementById:id=>dom[id] || null, addEventListener(type,fn){
+      (handlers[type] || (handlers[type]=[])).push(fn);
+    }},
     localStorage: {getItem:k=>data[k] ?? null, setItem:(k,v)=>data[k]=String(v)},
     setInterval(){}, clearInterval(){}, setTimeout(){}, clearTimeout(){},
     AndroidBridge: {
+      brewTrace:msg=>trace.push(msg),
       playAlarm(){sound.alarm = true; sound.events.push('alarm');},
       stopAlarm(){sound.alarm = false; sound.events.push('stop');},
       setVoice(token, key, deadline, alarmNeeded){
@@ -41,7 +44,7 @@ function page(data = {}, now = initial) {
   app.window = app;
   script.runInContext(app);
   return {
-    app, sound, data,
+    app, sound, data, handlers, trace,
     keys:()=>sound.clips.map(c=>c.key),
     jump(ms){now+=ms; app.nativeTick();},
     reload:()=>page({...data},now),
@@ -384,4 +387,134 @@ test('static: Java bridge, watchdog suppression and cleanup',()=>{
   assert.match(java,/if \(!alreadyRinging && voiceToken\.isEmpty\(\)\)/);
   assert.match(java,/if \(alarmActive && voiceToken\.isEmpty\(\)\) startPlayer/);
   assert.match(java,/stopAlertAnimation\(\);\s*clearVoice\(\);\s*stopAlarmInternal\(\);/);
+});
+
+// BUG-001: dispatch the actual registered ES5 handlers with a simulated hit test.
+function gesturePage(data) {
+  const p = page(data);
+  const a = p.app;
+  const row = a.document.getElementById('brewBtnRow');
+  const buttons = Array.from(row.innerHTML.matchAll(/<button[^>]*data-brew="(\d+)"[^>]*>/g), match => {
+    assert.doesNotMatch(match[0], /onclick/i);
+    return {parentNode:row, getAttribute:name=>name==='data-brew' ? match[1] : null};
+  });
+  assert.equal(buttons.length,2);
+  a.switchTab('brew');
+  let hit = buttons[0], epoch = 1;
+  a.document.elementFromPoint=()=>hit;
+  a.AndroidBridge.brewPanelEpoch=()=>epoch;
+  const point = (id=1,x=12)=>({identifier:id,clientX:x,clientY:20});
+  function send(type,target,props={}) {
+    for(const handler of p.handlers[type]||[]) {
+      handler({target,cancelable:true,preventDefault(){},...props});
+    }
+  }
+  function down(i=0){
+    hit=buttons[i];
+    send('touchstart',{parentNode:hit},{touches:[point()]});
+  }
+  function up(id=1){
+    send('touchend',buttons[0],{touches:[],changedTouches:[point(id)]});
+  }
+  function tap(i=0){
+    down(i); up(); send('click',buttons[i]);
+  }
+  function counts(b,e){
+    assert.equal(a.brewItems.length,b);
+    assert.equal(a.expiryItems.length,e);
+  }
+  return {...p,buttons,point,send,down,up,tap,counts,hit:x=>{hit=x;},epoch:x=>{epoch=x;}};
+}
+
+for (const [index,seconds,key] of [[0,480,jasmine],[1,720,black]]) {
+  test('BUG-001 no extra batch through '+seconds+'s, popup, voice and undo',()=>{
+    const p=gesturePage(), a=p.app;
+    p.tap(index); p.counts(1,1);
+    const b=a.brewItems[0], e=a.expiryItems[0];
+    assert.equal(b.endAt,initial+seconds*1000);
+    assert.equal(e.sourceBrewId,b.id);
+    a.switchTab('expiry'); a.onPanelHidden();
+    let opens=0;
+    a.AndroidBridge.openPanel=()=>{opens++;};
+    for(let s=1;s<=seconds;s++){
+      p.jump(1000); a.tick(false); a.render();
+      p.counts(1,1); assert.equal(a.brewItems[0],b); assert.equal(a.expiryItems[0],e);
+      assert.equal(b.endAt,initial+seconds*1000);
+    }
+    assert.equal(opens,1); assert.equal(a.currentTab,'brew'); a.onPanelShown();
+    assert.deepEqual(p.keys(),[key]); p.finish();
+    p.counts(1,1); a.openAlarmDoneModal(); a.completeAllAlarmTasks(); p.counts(0,1);
+    a.undoDeleteExpiry(); p.counts(1,1); assert.equal(a.brewItems[0],b);
+    assert.equal(p.trace.filter(t=>t.startsWith('create ')).length,1);
+    assert.ok(p.trace.includes('auto-open')); assert.ok(p.trace.includes('tab auto expiry>brew'));
+    assert.ok(p.trace.includes('link id='+b.id+' expiry='+e.id));
+    const restored=p.reload();
+    assert.ok(restored.trace.includes('restore id='+b.id+' end='+b.endAt));
+    assert.ok(restored.trace.includes('restore-link id='+b.id+' expiry='+e.id));
+    assert.deepEqual(restored.keys(),[]);
+  });
+}
+test('BUG-001 bare synthetic click, duplicate release and repeated immediate taps',()=>{
+  const p=gesturePage();
+  p.send('click',p.buttons[0]); p.up(); p.counts(0,0);
+  p.tap(); p.up(); p.send('click',p.buttons[0]); p.counts(1,1);
+  p.tap(); p.tap(); p.counts(3,3);
+  assert.equal(new Set(p.app.brewItems.map(t=>t.id)).size,3);
+  const b=p.app.brewItems[1];
+  p.app.removeBrew(b.id); p.counts(2,2);
+  p.app.undoDeleteExpiry(); p.counts(3,3);
+  assert.ok(p.app.expiryItems.some(t=>t.sourceBrewId===b.id));
+});
+test('BUG-001 automatic switch while touching expiry footer never starts tea',()=>{
+  const p=gesturePage(),a=p.app; p.tap(1); a.switchTab('expiry');
+  p.send('touchstart',a.document.getElementById('footerExpiry'),{touches:[p.point()]});
+  p.jump(720000); a.onPanelShown(); p.up(); p.send('click',p.buttons[0]);
+  p.finish(false); p.finish(false); p.counts(1,1);
+  assert.ok(p.sound.ringing); p.tap(0); p.counts(2,2);
+});
+for(const [reason,interrupt] of Object.entries({
+  tab:p=>{p.app.applyTabUi('expiry'); p.app.applyTabUi('brew');},
+  panel:p=>{p.app.onPanelHidden(); p.app.onPanelShown();},
+  native:p=>p.epoch(2),
+  redraw:p=>p.app.renderQuickButtons(),
+  cards:p=>{p.app.lastContentSig='';p.app.render();},
+  popup:p=>{p.app.openBrewModal();p.app.closeModals();},
+  cancel:p=>p.send('touchcancel',p.buttons[0]),
+  scroll:p=>p.send('scroll',p.app.document.getElementById('footerBrew')),
+  slide:p=>p.send('touchmove',p.buttons[0],{touches:[p.point(1,100)]}),
+  multi:p=>p.send('touchstart',p.buttons[0],{touches:[p.point(),p.point(2)]}),
+  retarget:p=>p.hit(p.buttons[1]),
+  covered:p=>p.hit(null),
+  finger:p=>p.up(2)
+})){
+  test('BUG-001 rejects stale gesture after '+reason+' then accepts next tap',()=>{
+    const p=gesturePage(); p.down(); interrupt(p); p.up(); p.send('click',p.buttons[0]);
+    p.counts(0,0); p.tap(); p.counts(1,1);
+  });
+}
+test('BUG-001 true card replacement invalidates press, regular ticks retain it',()=>{
+  const p=gesturePage(); p.tap(); p.down(); p.jump(1000); p.up(); p.counts(2,2);
+  p.app.autoPopupEnabled=false;
+  p.down(); p.jump(479000); p.up(); p.counts(2,2);
+  p.jump(15000); p.counts(2,2);
+});
+test('BUG-001 keyboard activation consumes one key pair',()=>{
+  const p=gesturePage();
+  for(const type of ['keydown','keydown','keyup','click','keyup']) p.send(type,p.buttons[1],{keyCode:13});
+  p.counts(1,1); assert.equal(p.app.brewItems[0].totalMs,720000);
+});
+test('BUG-001 custom source distinguishable, trace failure cannot block creation',()=>{
+  const p=gesturePage(); const b=customTea(p,'private-name');
+  assert.ok(p.trace.some(t=>t.startsWith('create custom id='+b.id+' ')));
+  assert.ok(!p.trace.join(' ').includes('private-name'));
+  p.app.AndroidBridge.brewTrace=()=>{throw Error('unavailable');};
+  p.tap(); p.counts(2,2);
+});
+test('BUG-001 static: native dispatch, voice events, bounded storage and clock diagnostics',()=>{
+  assert.match(java,/return super\.dispatchTouchEvent\(event\)/);
+  assert.match(java,/getSharedPreferences\("brew_trace", MODE_PRIVATE\)/);
+  assert.match(java,/seq % 128/);
+  assert.match(java,/else if \(brewPanelEpoch < 0\) brewPanelEpoch = \+\+panelSequence/);
+  assert.match(java,/System\.currentTimeMillis\(\) - SystemClock\.elapsedRealtime\(\)/);
+  for(const event of ['clock-jump','voice-start','voice-end']) assert.ok(java.includes(event));
 });

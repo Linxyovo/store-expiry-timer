@@ -619,7 +619,7 @@
       <div class="brand-wrap">
         <div class="brand-line">
           <span class="brand-title">门店效期计时器</span>
-          <span class="ver-tag" id="verTag">v1.3.0</span>
+          <span class="ver-tag" id="verTag">v1.3.1</span>
         </div>
         <div class="clock-text" id="clockText">--:--:--</div>
       </div>
@@ -1137,6 +1137,7 @@
       reserveTaskId(expiryItems[ei].id);
       // 已捞出的泡制不在列表中，保留其效期引用的 ID，避免重启后复用。
       reserveTaskId(expiryItems[ei].sourceBrewId);
+      if (expiryItems[ei].sourceBrewId != null) brewTrace('restore-link id=' + expiryItems[ei].sourceBrewId + ' expiry=' + expiryItems[ei].id);
     }
 
     try {
@@ -1150,6 +1151,7 @@
 
     for (var bi = 0; bi < brewItems.length; bi++) {
       reserveTaskId(brewItems[bi].id);
+      brewTrace('restore id=' + brewItems[bi].id + ' end=' + brewItems[bi].endAt);
       if (typeof brewItems[bi].acked !== 'boolean') {
         brewItems[bi].acked = !!brewItems[bi].alerted;
       }
@@ -1380,6 +1382,8 @@
   }
 
   function requestOpenPanel() {
+    cancelBrewPress('auto-open');
+    brewTrace('auto-open');
     if (window.AndroidBridge && window.AndroidBridge.openPanel) {
       window.AndroidBridge.openPanel();
     }
@@ -1387,6 +1391,7 @@
 
   function setNativePanelLocked(locked) {
     if (isUltimatumLocked === locked) return;
+    cancelBrewPress('lock');
     isUltimatumLocked = locked;
     var btn = document.getElementById('collapseBtn');
     if (btn) {
@@ -1409,13 +1414,17 @@
   }
 
   function switchTab(tab) {
-    applyTabUi(tab);
+    applyTabUi(tab, 'manual');
     render();
   }
 
   // 只切换标签外观与底部按钮，不触发 render（供计时循环内部调用，避免递归）
-  function applyTabUi(tab) {
+  function applyTabUi(tab, origin) {
     tab = tab === 'brew' ? 'brew' : 'expiry';
+    if (tab !== currentTab) {
+      cancelBrewPress('tab');
+      brewTrace('tab ' + (origin || 'auto') + ' ' + currentTab + '>' + tab);
+    }
     currentTab = tab;
     var tabExp = document.getElementById('tabExpiry');
     var tabBrew = document.getElementById('tabBrew');
@@ -1436,6 +1445,7 @@
   }
 
   function renderQuickButtons() {
+    cancelBrewPress('buttons');
     var expHtml = '';
     for (var i = 0; i < expPresets.length; i++) {
       var ep = expPresets[i];
@@ -1457,7 +1467,7 @@
       var expText = bp.expiryMinutes > 0
         ? formatDurationShort(bp.expiryMinutes).replace(' ', '')
         : '不加效期';
-      brewHtml += '<button class="quick-btn brew" onclick="clickBrewPreset(' + j + ')">泡 ' +
+      brewHtml += '<button type="button" class="quick-btn brew" data-brew="' + j + '">泡 ' +
         escapeHtml(bp.name) + '<span class="quick-sub">' + bp.brewMinutes + '分 · ' +
         escapeHtml(expText) + '</span></button>';
     }
@@ -1479,15 +1489,104 @@
     showToast('已加入：' + p.name);
   }
 
-  function clickBrewPreset(idx) {
-    var p = brewPresets[idx];
-    if (!p || isQuickDebounced('b_' + idx)) return;
-    startBrew(p.name, p.brewMinutes, p.expiryMinutes || 0);
+  // 只记录本应用的事件类型、预设序号、任务 ID 和时间，不记录输入内容。
+  function brewTrace(message) {
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.brewTrace) window.AndroidBridge.brewTrace(message);
+    } catch (ignored) {}
   }
+
+  var brewPress = null;
+
+  function cancelBrewPress(reason) {
+    if (!brewPress) return;
+    brewPress = null;
+    brewTrace('reject ' + reason);
+  }
+
+  function panelEpoch() {
+    try {
+      var bridge = window.AndroidBridge;
+      return bridge && bridge.brewPanelEpoch ? bridge.brewPanelEpoch() : 0;
+    } catch (ignored) { return -1; }
+  }
+
+  function brewButton(node) {
+    var row = document.getElementById('brewBtnRow');
+    while (node && node.parentNode !== row) node = node.parentNode;
+    return node && node.getAttribute('data-brew') !== null ? node : null;
+  }
+
+  function beginBrewPress(button, kind, id, point) {
+    cancelBrewPress('new-input');
+    if (!button || currentTab !== 'brew' || closeState.active || isUltimatumLocked) return;
+    var epoch = panelEpoch();
+    var index = Number(button.getAttribute('data-brew'));
+    if (epoch < 0 || !brewPresets[index]) return;
+    brewPress = { button: button, kind: kind, id: id, epoch: epoch, index: index,
+      preset: brewPresets[index], x: point && point.clientX, y: point && point.clientY };
+    brewTrace('down ' + kind + ' preset=' + index + ' epoch=' + epoch);
+  }
+
+  function finishBrewPress(kind, id, button) {
+    var press = brewPress;
+    if (!press || press.kind !== kind) return;
+    if (press.id !== id || !button || button !== press.button || press.epoch !== panelEpoch() ||
+        currentTab !== 'brew' || closeState.active || isUltimatumLocked ||
+        press.preset !== brewPresets[press.index]) {
+      cancelBrewPress('target');
+      return;
+    }
+    brewPress = null; // 先消费，避免 render 或迟到的抬起事件重复创建。
+    var p = press.preset;
+    startBrew(p.name, p.brewMinutes, p.expiryMinutes || 0, 'preset-' + kind + '-' + press.index);
+  }
+
+  function inTapRange(point) {
+    return point.identifier === brewPress.id && Math.abs(point.clientX - brewPress.x) <= 10 &&
+      Math.abs(point.clientY - brewPress.y) <= 10;
+  }
+
+  // touchend.target 可能仍是按下时的元素，必须重新命中测试。滚动期间不拦截默认行为。
+  document.addEventListener('touchstart', function(e) {
+    if (e.touches.length !== 1) { cancelBrewPress('multi'); return; }
+    var point = e.touches[0];
+    beginBrewPress(brewButton(e.target), 'touch', point.identifier, point);
+  }, true);
+  document.addEventListener('touchmove', function(e) {
+    if (brewPress && (e.touches.length !== 1 || !inTapRange(e.touches[0]))) cancelBrewPress('move');
+  }, true);
+  document.addEventListener('touchcancel', function() { cancelBrewPress('cancel'); }, true);
+  document.addEventListener('scroll', function(e) {
+    if (e.target === document.getElementById('footerBrew')) cancelBrewPress('scroll');
+  }, true);
+  document.addEventListener('touchend', function(e) {
+    if (!brewPress || brewPress.kind !== 'touch') return;
+    if (e.cancelable) e.preventDefault();
+    var point = e.changedTouches[0];
+    if (e.touches.length || !point || !inTapRange(point)) { cancelBrewPress('end'); return; }
+    var hit = document.elementFromPoint(point.clientX, point.clientY);
+    finishBrewPress('touch', point.identifier, brewButton(hit));
+  }, true);
+
+  // 保留实体键盘激活。快捷按钮没有 click 创建入口，合成 click 只做诊断。
+  document.addEventListener('keydown', function(e) {
+    var button = brewButton(e.target);
+    if (!button || (e.keyCode !== 13 && e.keyCode !== 32)) return;
+    e.preventDefault();
+    if (!e.repeat && !brewPress) beginBrewPress(button, 'key', e.keyCode, null);
+  }, true);
+  document.addEventListener('keyup', function(e) {
+    if (e.keyCode === 13 || e.keyCode === 32) finishBrewPress('key', e.keyCode, brewButton(e.target));
+  }, true);
+  document.addEventListener('click', function(e) {
+    if (brewButton(e.target)) brewTrace('ignored-click');
+  }, true);
 
   // ===================== 铃声设置 =====================
 
   function openRingModal() {
+    cancelBrewPress('overlay');
     renderRingList();
     document.getElementById('ringModal').className = 'modal-mask show';
   }
@@ -1603,6 +1702,7 @@
   }
 
   function openSettingsModal(tab) {
+    cancelBrewPress('overlay');
     editingPresetIndex = -1;
     renderGeneralSettingsUi();
     switchSettingsTab(tab || 'general');
@@ -1811,6 +1911,7 @@
   }
 
   function openExitConfirm() {
+    cancelBrewPress('overlay');
     document.getElementById('exitConfirmModal').className = 'modal-mask top-z show';
   }
 
@@ -1866,6 +1967,7 @@
   }
 
   function enterClosingMode() {
+    cancelBrewPress('overlay');
     closeState.active = true;
     closeState.triggeredStartId = currentServiceStartId;
     closeState.triggeredBootCount = currentBootCount;
@@ -1967,6 +2069,7 @@
       actionAcked: false,
       ultimatumAlerted: false
     });
+    if (sourceBrewId != null) brewTrace('link id=' + sourceBrewId + ' expiry=' + expiryItems[expiryItems.length - 1].id);
     saveAll();
     render();
   }
@@ -1985,6 +2088,7 @@
 
   // 防误触删除弹窗
   function askDeleteExpiry(id) {
+    cancelBrewPress('overlay');
     var target = null;
     for (var i = 0; i < expiryItems.length; i++) {
       if (expiryItems[i].id === id) { target = expiryItems[i]; break; }
@@ -2081,6 +2185,7 @@
     var now = new Date().getTime();
     for (var i = 0; i < restored.length; i++) {
       var en = restored[i];
+      brewTrace('undo ' + en.kind + ' id=' + en.item.id);
       if (en.kind === 'brew') {
         brewItems.push(en.item);
         if (en.item.endAt <= now && en.item.alerted) { en.item.acked = false; ringAgain = true; }
@@ -2101,7 +2206,7 @@
     showToast('已恢复' + label);
   }
 
-  function startBrew(name, brewMinutes, expiryMinutes) {
+  function startBrew(name, brewMinutes, expiryMinutes, origin) {
     var now = new Date().getTime();
     var brewMs = brewMinutes * 60000;
     var brewId = nextTaskId(now);
@@ -2114,6 +2219,7 @@
       alerted: false,
       acked: false
     });
+    brewTrace('create ' + (origin || 'direct') + ' id=' + brewId + ' min=' + brewMinutes + ' at=' + now);
     if (expiryMinutes && expiryMinutes > 0) {
       addExpiryByDuration(name, expiryMinutes, 'tea', brewId);
       showToast('开始泡制 ' + name + '（' + brewMinutes + '分），已同步至茶汤区');
@@ -2172,6 +2278,7 @@
   }
 
   function openAlarmDoneModal() {
+    cancelBrewPress('overlay');
     var tasks = collectAlarmTasks(new Date().getTime());
     if (tasks.length === 0) {
       // 没有待完成任务（例如只剩最终通牒，已由锁屏层接管）
@@ -2236,6 +2343,7 @@
     var list = kind === 'brew' ? brewItems : expiryItems;
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) {
+        brewTrace('remove ' + kind + ' id=' + id);
         return list.splice(i, 1)[0];
       }
     }
@@ -2382,6 +2490,7 @@
   };
 
   function triggerAlarm(msg) {
+    cancelBrewPress('alarm');
     document.getElementById('alarmText').innerHTML = escapeHtml(msg);
     document.getElementById('alarmBanner').className = 'alarm-banner show';
     if (window.AndroidBridge && window.AndroidBridge.playAlarm) {
@@ -2461,6 +2570,7 @@
   // ===================== 自定义效期与茶汤弹窗 =====================
 
   function openExpiryModal() {
+    cancelBrewPress('overlay');
     document.getElementById('expName').value = '';
     document.getElementById('expHours').value = '4';
     document.getElementById('expMins').value = '0';
@@ -2542,6 +2652,7 @@
   }
 
   function openBrewModal() {
+    cancelBrewPress('overlay');
     document.getElementById('brewName').value = '';
     document.getElementById('brewMins').value = '10';
     document.getElementById('brewExpHours').value = '4';
@@ -2593,7 +2704,7 @@
       return;
     }
     if (eHours < 0) eHours = 0;
-    startBrew(name, bMins, eHours * 60);
+    startBrew(name, bMins, eHours * 60, 'custom');
     closeModals();
   }
 
@@ -2756,6 +2867,7 @@
       if (br <= 0) {
         hasBrewReady = true;
         if (!b.alerted) {
+          brewTrace('ready id=' + b.id + ' end=' + b.endAt);
           b.alerted = true;
           b.acked = false;
           b.voiceCue = brewVoiceKey(b.name);
@@ -3049,6 +3161,7 @@
       brewItems.sort(function(a, b) { return a.endAt - b.endAt; });
       if (brewItems.length === 0) {
         if (lastContentSig !== 'brew_empty') {
+          cancelBrewPress('empty');
           lastContentSig = 'brew_empty';
           listEl.innerHTML = '<div class="empty-tip">' +
             '<svg class="empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3"/><path d="M10 2v3"/><path d="M14 2v3"/></svg>' +
@@ -3120,6 +3233,7 @@
       }
     }
 
+    cancelBrewPress('cards');
     listEl.innerHTML = html;
   }
 
@@ -3147,6 +3261,7 @@
   };
 
   window.onPanelShown = function() {
+    cancelBrewPress('shown');
     // 打开面板时若有响铃，直接落到对应标签页
     var next = getNextUnackedAlarm(new Date().getTime());
     if (next && next.tab !== currentTab) applyTabUi(next.tab);
@@ -3154,6 +3269,7 @@
   };
 
   window.onPanelHidden = function() {
+    cancelBrewPress('hidden');
     if (window.AndroidBridge && window.AndroidBridge.stopPreview) {
       window.AndroidBridge.stopPreview();
     }

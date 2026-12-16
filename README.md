@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.3.0-0F766E?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v1.3.1-0F766E?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/Android-5.1.1%2B%20(API%2021)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 5.1.1+" />
   <img src="https://img.shields.io/badge/Target-RK3288%20POS-475569?style=flat-square" alt="RK3288 POS" />
   <img src="https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square" alt="License" />
@@ -72,7 +72,7 @@
 
 | 项目 | 规格 |
 | :--- | :--- |
-| **当前最新版本** | `v1.3.0`（`versionCode 17`，包名 `com.expiry.app`） |
+| **当前最新版本** | `v1.3.1`（`versionCode 18`，包名 `com.expiry.app`） |
 | **系统兼容** | Android 5.0+（`minSdk 21` / `targetSdk 28`），重点适配 Android 5.1.1（API 22） |
 | **适配硬件** | RK3288 单屏 POS 机（兼容常规 Android 手机） |
 | **签名与前端** | `v1.3.0+` 固定证书 V1 + V2 双签名；WebView 纯 ES5 + Flex 布局 |
@@ -83,7 +83,7 @@
 ## 下载与安装
 
 ### 获取安装包
-- **Releases（推荐）**：前往 [Releases](https://github.com/Linxyovo/store-expiry-timer/releases) 下载 `Store-Expiry-Timer-v1.3.0.apk`。
+- **Releases（推荐）**：前往 [Releases](https://github.com/Linxyovo/store-expiry-timer/releases) 下载 `Store-Expiry-Timer-v1.3.1.apk`。
 - **Actions 产物**：前往 [Actions](https://github.com/Linxyovo/store-expiry-timer/actions) 打开最新绿勾 `Build Android APK`，下载底部 **Artifacts** 解压。
 
 ### 安装到 RK3288 单屏机
