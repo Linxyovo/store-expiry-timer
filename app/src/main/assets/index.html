@@ -5,14 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>门店效期计时器</title>
 <style>
-  /* 深色画布，状态颜色独立于物料分组 */
+  /* 由页面统一绘制悬浮窗圆角与边框 */
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
-    height: 100%; width: 100%; overflow: hidden; background: #F2F4F7; color: #0F172A;
+    height: 100%; width: 100%; overflow: hidden; color: #0F172A;
     font-family: "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Droid Sans Fallback", sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; position: relative; }
+  /* 透明像素阻止旧 WebView 将 body 背景传播至整个画布。 */
+  html {
+    background: transparent;
+    background-image: url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+    background-repeat: no-repeat;
+  }
+  body {
+    display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; position: relative;
+    background: #F2F4F7; border: 2px solid #475569; border-radius: 16px;
+  }
   ::selection { background: #D5DDE5; color: #0F172A; }
   ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-thumb { background: #D5DDE5; border-radius: 3px; }
@@ -33,7 +42,7 @@
   }
 
   /* 顶部工具与实时状态 */
-  .top-bar { padding: 9px 10px 0; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .top-bar { border-radius: 14px 14px 0 0; padding: 9px 10px 0; -webkit-flex-shrink: 0; flex-shrink: 0; }
   .top-row, .brand-line, .top-right, .sub-info-bar, .sub-tags, .tabs {
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
   }
@@ -55,11 +64,12 @@
   .mini-chip.close { margin-left: 8px; padding: 0 7px; border-radius: 10px; background: #FEF3C7; color: #92400E; }
   .tabs { background: #E6EBF0; border-radius: 12px; padding: 3px; }
   .tab-btn {
-    -webkit-flex: 1; flex: 1; min-height: 44px; padding: 0 1px; border: none; border-radius: 9px;
+    -webkit-flex: 1; flex: 1; min-height: 44px; padding: 0 1px; border: 2px solid transparent; border-radius: 9px;
     font-size: 15px; font-weight: bold; color: #475569; background: transparent; white-space: nowrap;
   }
   #tabExpiry { -webkit-flex: 1.18; flex: 1.18; }
-  .tab-btn.active { background: #FFFFFF; color: #0F766E; }
+  .tab-btn.active { background: #FFFFFF; color: #0F766E; border-color: #0F766E; }
+  .tab-btn:focus, .set-tab:focus, .seg-btn:focus, .sSegment button:focus, .top-btn:focus { outline: none; }
   .tab-badge {
     display: inline-block; min-width: 19px; line-height: 19px; padding: 0 4px; margin-left: 4px;
     font-size: 12px; border-radius: 10px; background: #DC2626; color: #FFFFFF; vertical-align: 1px;
@@ -106,7 +116,7 @@
 
   /* 列表主区域 */
   .content {
-    -webkit-flex: 1; flex: 1; overflow-y: auto; min-height: 0; padding: 4px 10px 6px;
+    -webkit-flex: 1; flex: 1; overflow-y: auto; min-height: 0; padding: 4px 10px;
     -webkit-overflow-scrolling: touch;
   }
   .empty-tip {
@@ -199,6 +209,7 @@
 
   /* 底部快捷操作区（限高可滚，防止预设过多挤没列表） */
   .footer {
+    border-radius: 0 0 14px 14px;
     padding: 6px 7px 7px; background: #FFFFFF; border-top: 1px solid #D5DDE5;
     max-height: 134px; overflow-y: auto; -webkit-overflow-scrolling: touch;
     -webkit-flex-shrink: 0; flex-shrink: 0;
@@ -224,7 +235,7 @@
 
   /* 最终通牒强制处理层（未确认废弃前禁止收起） */
   .ultimatum-overlay {
-    display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+    display: none; position: fixed; top: 2px; right: 2px; bottom: 2px; left: 2px; border-radius: 14px;
     z-index: 140; background: #FEE2E2;
     -webkit-flex-direction: column; flex-direction: column;
   }
@@ -264,7 +275,7 @@
 
   /* 闭店界面 */
   .closing-overlay {
-    display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+    display: none; position: fixed; top: 2px; right: 2px; bottom: 2px; left: 2px; border-radius: 14px;
     z-index: 95; background: #F2F4F7;
     -webkit-flex-direction: column; flex-direction: column;
   }
@@ -299,7 +310,7 @@
 
   /* 弹窗通用 */
   .modal-mask {
-    display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+    display: none; position: fixed; top: 2px; right: 2px; bottom: 2px; left: 2px; border-radius: 14px;
     background: rgba(15,23,42,0.38); z-index: 110; padding: 16px 12px; overflow-y: auto;
   }
   .modal-mask.show { display: block; }
@@ -608,7 +619,7 @@
         <div class="brand-line">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 0v3m7 2 1.5-1.5M12 14l4-4"/></svg>
           <span class="brand-title">门店效期计时器</span>
-          <span class="ver-tag" id="verTag">v1.5.0</span>
+          <span class="ver-tag" id="verTag">v1.5.1</span>
         </div>
       </div>
       <div class="top-right">
@@ -1438,6 +1449,7 @@
 
   // 只切换标签外观与底部按钮，不触发 render（供计时循环内部调用，避免递归）
   function applyTabUi(tab, origin) {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     tab = tab === 'short' ? tab : tab === 'brew' ? 'brew' : 'expiry';
     el('tabShort').className = tab === 'short' ? 'tab-btn active' : 'tab-btn';
     el('tabShort').setAttribute('aria-selected',tab === 'short' ? 'true' : 'false');

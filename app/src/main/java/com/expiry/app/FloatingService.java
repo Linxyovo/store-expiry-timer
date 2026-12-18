@@ -570,12 +570,8 @@ public class FloatingService extends Service {
         int height = Math.min(dp(640), (int) (dm.heightPixels * 0.88));
 
         PanelContainer container = new PanelContainer(this);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(18));
-        bg.setColor(Color.parseColor("#F2F4F7"));
-        bg.setStroke(dp(2), Color.parseColor("#475569"));
-        container.setBackground(bg);
-        container.setPadding(dp(2), dp(2), dp(2), dp(2));
+        container.setBackgroundColor(Color.TRANSPARENT);
+        container.setPadding(0, 0, 0, 0);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.TRANSPARENT);
@@ -1196,7 +1192,7 @@ public class FloatingService extends Service {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.5.0";
+            return "1.5.1";
         }
     }
 
