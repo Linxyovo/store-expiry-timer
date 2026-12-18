@@ -100,7 +100,7 @@
 
 | 项目 | 规格 |
 | :--- | :--- |
-| **当前源码版本** | `v1.5.0`（`versionCode 21`，包名 `com.expiry.app`） |
+| **当前正式版本** | `v1.5.0`（`versionCode 21`，包名 `com.expiry.app`） |
 | **系统兼容** | Android 5.0+（`minSdk 21` / `targetSdk 28`），重点适配 Android 5.1.1（API 22） |
 | **适配硬件** | RK3288 单屏 POS 机（兼容常规 Android 手机） |
 | **签名与前端** | `v1.3.0+` 固定证书 V1 + V2 双签名；WebView 纯 ES5 + Flex 布局 |
@@ -111,8 +111,8 @@
 ## 下载与安装
 
 ### 获取安装包
-- **Releases（推荐）**：前往 [Releases](https://github.com/Linxyovo/store-expiry-timer/releases) 下载已发布的正式版 APK。
-- **Actions 产物**：前往 [Actions](https://github.com/Linxyovo/store-expiry-timer/actions) 打开最新绿勾 `Build Android APK`，下载 `Store-Expiry-Timer-v1.5.0-apk` 并解压。v1.5.0 待实机验收后再发布。
+- **Releases（推荐）**：前往 [Releases](https://github.com/Linxyovo/store-expiry-timer/releases) 下载 [Store-Expiry-Timer-v1.5.0.apk](https://github.com/Linxyovo/store-expiry-timer/releases/download/v1.5.0/Store-Expiry-Timer-v1.5.0.apk)。
+- **Actions 产物**：前往 [Actions](https://github.com/Linxyovo/store-expiry-timer/actions) 打开最新绿勾 `Build Android APK`，下载 `Store-Expiry-Timer-v1.5.0-apk` 并解压。
 
 ### 安装到 RK3288 单屏机
 > Android 5.1.1 浏览器缺少现代 HTTPS 证书，建议通过离线或局域网方式传输：
