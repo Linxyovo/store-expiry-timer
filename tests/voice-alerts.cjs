@@ -855,3 +855,86 @@ test('006-22 scroll and DOM replacement cancel touch, fresh tap accepted',()=>{
   assert.equal(clicks,0);a.document.elementFromPoint=()=>button;send('touchstart',button,[t]);send('touchend',button,[]);
   assert.equal(clicks,1);
 });
+
+function syrup(a,expiryDate='2026-12-20',name='香草糖浆'){
+  a.shortSaveForm({name,category:'syrup',openedDate:'2026-12-10',expiryDate});
+  return a.shortData.items.at(-1);
+}
+test('syrup manual dates, three-way switch and persistence',()=>{
+  const p=page(),a=p.app;fakeShortName(a,'榛果');a.shortEdit(0);
+  a.switchShortKind('syrup');
+  assert.equal(a.shortForm.openedDate,'2026-12-13');assert.equal(a.shortForm.expiryDate,'');
+  a.shortForm.openedDate='2026-12-09';a.switchShortKind('opened');a.switchShortKind('syrup');
+  assert.equal(a.shortForm.openedDate,'2026-12-09');
+  a.switchShortKind('packaged');assert.equal(a.shortForm.productionDate,'');
+  a.switchShortKind('syrup');assert.equal(a.shortForm.openedDate,'');
+  assert.ok(!('productionDate' in a.shortForm));assert.ok(!a.validShort(a.shortForm));
+  Object.assign(a.shortForm,{openedDate:'2026-12-10',expiryDate:'2026-12-25'});
+  assert.ok(a.validShort(a.shortForm));a.shortSaveForm(a.shortForm);
+  const r=p.reload().app.findShort(1);assert.equal(r.category,'syrup');assert.equal(r.openedDate,'2026-12-10');
+});
+test('syrup category correction requires MMDD and retains history',()=>{
+  const a=page().app,r=addShort(a,'2026-12-24');
+  a.shortSaveForm({...r,category:'syrup'});assert.match(a.el('shortModal').innerHTML,/分类修正.*糖浆/);
+  digits(a,'1212');a.confirmShort();assert.equal(a.findShort(r.id).category,'opened');
+  a.shortKey('清空');digits(a,'1213');a.confirmShort();assert.equal(a.findShort(r.id).category,'syrup');
+  a.shortHistory('');assert.match(a.el('shortModal').innerHTML,/分类修正.*糖浆/);
+});
+for(const days of [7,5])test('syrup visual only at '+days+' days, persisted across reopen and restart',()=>{
+  const p=page(),a=p.app;let opens=0;a.AndroidBridge.openPanel=()=>opens++;
+  syrup(a,'2026-12-'+(13+days));
+  assert.equal(a.shortScreen,'syrupWeek');assert.equal(opens,1);
+  assert.match(a.el('shortModal').innerHTML,/风味糖浆效期预告.*香草糖浆.*剩余.*知道了.*查看短保/);
+  assert.equal(JSON.parse(p.data.store_short_v1).items[0].reminderState.week,'2026-12-13');
+  a.hideShort();a.onPanelShown();p.jump(minute);assert.equal(opens,1);
+  assert.equal(a.shortScreen,'');assert.deepEqual(p.keys(),[]);assert.ok(!a.activeVoice && !p.sound.alarm);
+  const q=p.reload();assert.equal(q.app.shortScreen,'');assert.deepEqual(q.keys(),[]);
+});
+test('syrup day 8 waits, then days 6 through 1 quiet even after reload',()=>{
+  const p=page(),a=p.app;syrup(a,'2026-12-21');assert.equal(a.shortScreen,'');
+  p.jump(dayMs);assert.equal(a.shortScreen,'syrupWeek');a.hideShort();
+  for(let left=6;left>=1;left--){
+    p.jump(dayMs);const q=p.reload(),b=q.app;
+    assert.equal(b.shortScreen,'');assert.equal(b.el('badgeShort').style.display,'none');
+    assert.ok(b.shortRows(false).includes('剩余 '+left+' 天'));assert.doesNotMatch(b.shortRows(false),/明日到期|sStatus soon/);
+    assert.doesNotMatch(b.shortRows(true),/香草糖浆/);assert.equal(b.shortBlockClosing(),false);
+    assert.deepEqual(q.keys(),[]);assert.equal(a.shortScreen,'');
+  }
+  assert.deepEqual(p.keys(),[]);
+});
+test('syrup due turns red, joins pre-close voice, closing gate and verification',()=>{
+  const p=page(),a=p.app;syrup(a,'2026-12-14');a.hideShort();packaged(a);addShort(a,'2026-12-17','鲜奶');
+  p.jump(16*60*minute);
+  assert.match(a.shortRows(false),/需立即处理.*香草糖浆.*糖浆.*今日到期.*开封物料.*预包装商品/);
+  assert.equal(a.el('badgeShort').style.background,'#DC2626');assert.equal(a.el('badgeShort').innerHTML,'1');
+  a.closeConfig={enabled:true,time:'20:00'};p.jump(19*60*minute);
+  assert.deepEqual(p.keys(),[dueClip]);assert.ok(a.shortBlockClosing());assert.match(a.shortRows(true),/香草糖浆/);
+  a.verifyShort(1,'scrap');digits(a,'1214');a.confirmShort();assert.equal(a.shortBlockClosing(),false);
+});
+test('syrup overdue uses existing late voice and blocks weekly notices',()=>{
+  const p=page(),a=p.app;syrup(a,'2026-12-12','过期批');syrup(a);
+  assert.deepEqual(p.keys(),[lateClip]);assert.match(a.shortRows(true),/过期批.*已到期/);
+  assert.ok(a.shortBlockClosing());assert.ok(!a.findShort(2).reminderState.week);
+});
+test('syrup changed expiry resets week only after verification',()=>{
+  const p=page(),a=p.app,r=syrup(a);a.hideShort();
+  a.shortSaveForm({...r,expiryDate:'2026-12-21'});assert.ok(a.findShort(1).reminderState.week);
+  digits(a,'1213');a.confirmShort();assert.ok(!a.findShort(1).reminderState.week);
+  p.jump(dayMs);assert.equal(a.shortScreen,'syrupWeek');assert.equal(a.findShort(1).reminderState.week,'2026-12-14');
+});
+test('syrup waits for modal, busy and closing then merges eligible rows only',()=>{
+  const p=page(),a=p.app;a.document.querySelector=()=>({});
+  syrup(a);syrup(a,'2026-12-14','焦糖');syrup(a,'2026-12-22','远期');
+  assert.equal(a.shortScreen,'');a.document.querySelector=()=>null;
+  a.shortEvent(initial,true,false);a.shortEvent(initial,false,true);a.shortEdit(0);p.jump(minute);
+  assert.equal(a.shortScreen,'form');assert.ok(a.shortData.items.every(r=>!r.reminderState.week));
+  a.hideShort();p.jump(minute);assert.equal(a.shortScreen,'syrupWeek');
+  assert.match(a.el('shortModal').innerHTML,/焦糖.*香草糖浆/);assert.doesNotMatch(a.el('shortModal').innerHTML,/远期/);
+  assert.equal(a.shortData.items.filter(r=>r.reminderState.week).length,2);assert.deepEqual(p.keys(),[]);
+});
+test('syrup failed persistence retries after one minute without duplicate popup',()=>{
+  const p=page(),a=p.app;a.document.querySelector=()=>({});syrup(a);a.document.querySelector=()=>null;
+  const save=a.localStorage.setItem;a.localStorage.setItem=()=>{throw Error('full');};
+  p.jump(1000);a.localStorage.setItem=save;p.jump(59000);assert.equal(a.shortScreen,'');
+  p.jump(1000);assert.equal(a.shortScreen,'syrupWeek');assert.deepEqual(p.keys(),[]);
+});

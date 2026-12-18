@@ -506,13 +506,13 @@ public class FloatingService extends Service {
         }
         stopAlertAnimation();
         if (MODE_BREW.equals(mode)) {
-            setBallColors("#0369A1", "#BAE6FD");
+            setBallColors("#0F766E", "#D5DDE5");
         } else if (MODE_NEAR.equals(mode)) {
             setBallColors("#D97706", "#FEF3C7");
         } else if (MODE_CLOSED.equals(mode)) {
-            setBallColors("#334155", "#CBD5E1");
+            setBallColors("#475569", "#D5DDE5");
         } else {
-            setBallColors("#0F766E", "#CCFBF1");
+            setBallColors("#0F766E", "#D5DDE5");
         }
     }
 
@@ -572,8 +572,8 @@ public class FloatingService extends Service {
         PanelContainer container = new PanelContainer(this);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(18));
-        bg.setColor(Color.parseColor("#EDF2F0"));
-        bg.setStroke(dp(1), Color.parseColor("#D0DDD8"));
+        bg.setColor(Color.parseColor("#F2F4F7"));
+        bg.setStroke(dp(2), Color.parseColor("#475569"));
         container.setBackground(bg);
         container.setPadding(dp(2), dp(2), dp(2), dp(2));
 
@@ -1196,7 +1196,7 @@ public class FloatingService extends Service {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.4.1";
+            return "1.5.0";
         }
     }
 
